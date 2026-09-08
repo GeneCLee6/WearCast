@@ -9,6 +9,8 @@ import type { EffectiveTheme } from '../hooks/useTheme';
 interface CityListPageProps {
   effectiveTheme: EffectiveTheme;
   onSelectCity: (cityId: string) => void;
+  /** 寬螢幕版面下清單與詳細頁同時可見，需要標示出目前正在看哪一個城市 */
+  selectedCityId?: string | null;
 }
 
 const EMPTY_ENTRY = { status: 'idle' as const, forecast: null, outfitSuggestion: null, error: null };
@@ -20,7 +22,7 @@ const EMPTY_ENTRY = { status: 'idle' as const, forecast: null, outfitSuggestion:
  * 排序：拖曳互動由 useDragReorder 處理（純 UI 關注點），實際的排序規則與持久化
  * 仍由 Domain 的 ManageFavoriteCities.reorder 負責（見 CLAUDE.md 的功能對照表）。
  */
-export function CityListPage({ effectiveTheme, onSelectCity }: CityListPageProps) {
+export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = null }: CityListPageProps) {
   const cities = useFavoriteCitiesStore((s) => s.cities);
   const removeCity = useFavoriteCitiesStore((s) => s.removeCity);
   const reorderCities = useFavoriteCitiesStore((s) => s.reorderCities);
@@ -67,7 +69,9 @@ export function CityListPage({ effectiveTheme, onSelectCity }: CityListPageProps
             <div
               key={city.id}
               ref={(element) => registerItem(city.id, element)}
-              className={`city-row${draggingId === city.id ? ' city-row--dragging' : ''}`}
+              className={`city-row${draggingId === city.id ? ' city-row--dragging' : ''}${
+                selectedCityId === city.id ? ' city-row--selected' : ''
+              }`}
             >
               <button
                 type="button"
@@ -85,6 +89,7 @@ export function CityListPage({ effectiveTheme, onSelectCity }: CityListPageProps
                 onSelect={onSelectCity}
                 onRemove={removeCity}
                 canRemove={cities.length > 1}
+                selected={selectedCityId === city.id}
               />
             </div>
           );

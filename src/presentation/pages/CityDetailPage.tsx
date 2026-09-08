@@ -58,7 +58,8 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
         ← 返回城市清單
       </button>
 
-      <div className={`city-detail-page__header ${gradientClass}`}>
+      <div className="city-detail-page__content">
+        <div className={`city-detail-page__header ${gradientClass}`}>
         <h2 className="city-detail-page__title">
           {city.nameZh} <span className="city-detail-page__name-en">{city.nameEn}</span>
         </h2>
@@ -93,24 +94,32 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
             <p className="city-detail-page__updated">{formatRelativeMinutes(entry.forecast.fetchedAt)}</p>
           </>
         )}
+        </div>
+
+        {entry.forecast && (
+          <>
+            <section className="city-detail-page__forecast" aria-label="多日預報">
+              <ForecastList daily={entry.forecast.daily} />
+            </section>
+
+            {/* 寬螢幕時這一欄會移到右側，與預報並排；窄螢幕則接續往下堆疊 */}
+            <aside className="city-detail-page__aside">
+              <div className="city-detail-page__stats">
+                {entry.forecast.current.humidity !== undefined && (
+                  <div className="city-detail-page__stat">💧 濕度 {entry.forecast.current.humidity}%</div>
+                )}
+                {entry.forecast.current.windSpeedMs !== undefined && (
+                  <div className="city-detail-page__stat">
+                    🌬️ 風速 {Math.round(entry.forecast.current.windSpeedMs * 10) / 10} m/s
+                  </div>
+                )}
+              </div>
+
+              <OutfitSuggestionCard suggestion={entry.outfitSuggestion} />
+            </aside>
+          </>
+        )}
       </div>
-
-      {entry.forecast && (
-        <>
-          <ForecastList daily={entry.forecast.daily} />
-
-          <div className="city-detail-page__stats">
-            {entry.forecast.current.humidity !== undefined && (
-              <div className="city-detail-page__stat">💧 濕度 {entry.forecast.current.humidity}%</div>
-            )}
-            {entry.forecast.current.windSpeedMs !== undefined && (
-              <div className="city-detail-page__stat">🌬️ 風速 {entry.forecast.current.windSpeedMs} m/s</div>
-            )}
-          </div>
-
-          <OutfitSuggestionCard suggestion={entry.outfitSuggestion} />
-        </>
-      )}
     </div>
   );
 }

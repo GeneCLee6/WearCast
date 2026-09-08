@@ -1,8 +1,18 @@
-/* App 元件層樣式，對應 DESIGN.md 第 2、3 節的排版與字級規範 */
+/*
+ * App 元件層樣式，對應 DESIGN.md 第 2、3 節的排版與字級規範。
+ *
+ * 版面系統（DESIGN.md 3.0「響應式版面系統」）：整頁版面，不再鎖在中央窄欄。
+ *   < 1024px：單欄堆疊，清單與詳細頁二選一顯示（由 .app[data-view] 決定），手機體驗與先前一致。
+ *   ≥ 1024px：兩欄（側欄常用城市 + 主內容），兩者同時可見。
+ *   ≥ 1440px 且畫面上存在 .app__chat：自動變成三欄，右側為未來的 AI 聊天面板（本次未實作）。
+ */
+
+/* ---- 版面斷點（與 DESIGN.md 3.0 同步）----
+   --breakpoint-wide: 1024px（側欄出現）
+   --breakpoint-ultrawide: 1440px（AI 聊天欄可出現）
+   CSS 的 media query 不能直接吃自訂屬性，因此斷點值在下方 @media 中直接寫死，此處僅作紀錄。 */
 
 .app {
-  max-width: 480px;
-  margin: 0 auto;
   min-height: 100%;
   display: flex;
   flex-direction: column;
@@ -12,7 +22,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-card-bg);
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
 
 .app__title {
@@ -49,7 +65,7 @@
 }
 
 .app__api-banner {
-  margin: 0 16px 12px;
+  margin: 12px 16px 0;
   padding: 10px 12px;
   border-radius: 8px;
   background: #fff3e0;
@@ -64,9 +80,137 @@
   border-radius: 4px;
 }
 
-.app__main {
+/* ---- app shell：側欄 + 主內容（+ 未來的 AI 聊天欄）---- */
+
+.app__body {
   flex: 1;
-  padding: 0 16px 32px;
+  display: grid;
+  /* 窄螢幕：單欄，兩區重疊在同一格，由 data-view 決定顯示哪一個 */
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  width: 100%;
+}
+
+.app__sidebar {
+  min-width: 0;
+  padding: 16px;
+}
+
+.app__main {
+  min-width: 0;
+  padding: 16px;
+}
+
+/* 空狀態：寬螢幕在還沒選城市時，主內容區的引導畫面 */
+.app__empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 240px;
+  padding: 32px;
+  border: 1px dashed var(--color-border);
+  border-radius: 16px;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.app__empty-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.app__empty-hint {
+  margin: 0;
+  max-width: 34em;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.app__empty-hint-wide {
+  display: none;
+}
+
+/* 窄螢幕（< 1024px）：清單與詳細頁二選一，維持原本的單欄流程 */
+@media (max-width: 1023px) {
+  .app[data-view='list'] .app__main {
+    display: none;
+  }
+
+  .app[data-view='detail'] .app__sidebar {
+    display: none;
+  }
+}
+
+/* 寬螢幕（≥ 1024px）：側欄 + 主內容同時可見 */
+@media (min-width: 1024px) {
+  .app__header {
+    padding: 14px 24px;
+  }
+
+  .app__api-banner {
+    margin: 12px 24px 0;
+  }
+
+  .app__body {
+    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
+    grid-template-areas: 'sidebar main';
+    gap: 8px;
+    align-items: stretch;
+    /* 61px ≈ sticky header 的高度，讓側欄的分隔線至少延伸滿一個畫面高 */
+    min-height: calc(100vh - 61px);
+  }
+
+  .app__sidebar {
+    grid-area: sidebar;
+    padding: 20px 12px 20px 24px;
+    border-right: 1px solid var(--color-border);
+    /* 側欄自己捲動，主內容區捲動時清單不會跟著跑掉 */
+    position: sticky;
+    top: 61px;
+    height: calc(100vh - 61px);
+    overflow-y: auto;
+  }
+
+  .app__main {
+    grid-area: main;
+    padding: 20px 24px 40px;
+  }
+
+  /* 寬螢幕下清單一直都在，返回按鈕沒有意義 */
+  .city-detail-page__back {
+    display: none;
+  }
+
+  .app__empty-hint-wide {
+    display: inline;
+  }
+
+  .app__empty-hint-narrow {
+    display: none;
+  }
+}
+
+/*
+ * 超寬螢幕（≥ 1440px）＋ 畫面上存在 AI 聊天面板時，自動變成三欄。
+ * 目前 .app__chat 尚未實作，因此這條規則不會生效，也不會留下空欄；
+ * 未來只要在 .app__body 內加入 <aside class="app__chat"> 就會自動套用（見 ARCHITECTURE.md 第 9 節）。
+ */
+@media (min-width: 1440px) {
+  .app__body:has(.app__chat) {
+    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(320px, 400px);
+    grid-template-areas: 'sidebar main chat';
+  }
+
+  .app__chat {
+    grid-area: chat;
+    min-width: 0;
+    padding: 20px 24px 40px 12px;
+    border-left: 1px solid var(--color-border);
+  }
 }
 
 /* ---- CityListPage ---- */
@@ -105,12 +249,13 @@
 .city-row__handle {
   flex: 0 0 auto;
   /* 44px 是觸控目標的建議最小尺寸，方便在手機上按住拖曳（DESIGN.md 觸控友善） */
-  width: 32px;
+  width: 28px;
   min-height: 44px;
-  border: 1px solid var(--color-border);
+  border: none;
   border-radius: 12px;
-  background: var(--color-card-bg);
+  background: transparent;
   color: var(--color-text-secondary);
+  opacity: 0.55;
   font-size: 18px;
   line-height: 1;
   cursor: grab;
@@ -119,8 +264,15 @@
   user-select: none;
 }
 
+.city-row__handle:hover,
+.city-row__handle:focus-visible {
+  opacity: 1;
+  background: var(--color-card-bg);
+}
+
 .city-row__handle:active {
   cursor: grabbing;
+  opacity: 1;
 }
 
 /* ---- CityCard（DESIGN.md 3.1）---- */
@@ -188,6 +340,11 @@
   color: #fff;
   width: 32px;
   align-self: stretch;
+}
+
+.city-row--selected .city-card {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 /* ---- AddCityForm ---- */
@@ -350,6 +507,44 @@
   font-weight: 600;
 }
 
+/* 詳細頁在寬螢幕時，預報與「數據 + 穿搭建議」並排，善用橫向空間 */
+.city-detail-page__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.city-detail-page__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+@media (min-width: 1280px) {
+  .city-detail-page__content {
+    grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+    grid-template-areas:
+      'header aside'
+      'forecast aside';
+    align-items: start;
+    gap: 16px;
+  }
+
+  .city-detail-page__header {
+    grid-area: header;
+  }
+
+  .city-detail-page__forecast {
+    grid-area: forecast;
+    min-width: 0;
+  }
+
+  .city-detail-page__aside {
+    grid-area: aside;
+  }
+}
+
 /* ---- ForecastList ---- */
 
 .forecast-list {
@@ -388,8 +583,9 @@
 
 .city-detail-page__stats {
   display: flex;
-  gap: 16px;
-  margin: 12px 0;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
 }
 
 .city-detail-page__stat {
@@ -407,6 +603,7 @@
 
 .outfit-card {
   background: var(--color-card-bg);
+  border: 1px solid var(--color-border);
   border-radius: 16px;
   padding: 16px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
