@@ -6,6 +6,7 @@ import { createGetForecastForCity } from '../../domain/usecases/GetForecastForCi
 import { generateOutfitSuggestion } from '../../domain/usecases/GenerateOutfitSuggestion';
 import { createOpenWeatherMapAdapter } from '../../data/adapters/OpenWeatherMapAdapter';
 import { createUnconfiguredWeatherApiClient } from '../../data/adapters/UnconfiguredWeatherApiClient';
+import { createMockWeatherApiClient } from '../../data/adapters/MockWeatherApiClient';
 import { createLocalStorageWeatherCache } from '../../data/cache/LocalStorageWeatherCache';
 import { appConfig } from '../../config/env';
 
@@ -17,9 +18,14 @@ import { appConfig } from '../../config/env';
  * 完全不知道也不需要知道實際用的是 OpenWeatherMap 或其他供應商。
  */
 
-const weatherApiClient = appConfig.isWeatherApiConfigured
-  ? createOpenWeatherMapAdapter(appConfig.weatherApiKey)
-  : createUnconfiguredWeatherApiClient();
+function resolveWeatherApiClient() {
+  // 開發專用的假資料通道（見 src/config/env.ts，正式建置一律為 false）
+  if (appConfig.useMockWeather) return createMockWeatherApiClient();
+  if (appConfig.isWeatherApiConfigured) return createOpenWeatherMapAdapter(appConfig.weatherApiKey);
+  return createUnconfiguredWeatherApiClient();
+}
+
+const weatherApiClient = resolveWeatherApiClient();
 
 const weatherCache = createLocalStorageWeatherCache();
 const getForecastForCity = createGetForecastForCity({ apiClient: weatherApiClient, cache: weatherCache });

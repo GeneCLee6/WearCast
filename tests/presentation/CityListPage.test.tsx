@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { CityListPage } from '../../src/presentation/pages/CityListPage';
+import { useFavoriteCitiesStore } from '../../src/application/stores/useFavoriteCitiesStore';
+import { useWeatherStore, type WeatherEntry } from '../../src/application/stores/useWeatherStore';
+import { createMockWeatherApiClient } from '../../src/data/adapters/MockWeatherApiClient';
+import { generateOutfitSuggestion } from '../../src/domain/usecases/GenerateOutfitSuggestion';
+import { DEFAULT_FAVORITE_CITIES } from '../../src/shared/constants';
+
+/**
+ * CityListPage 的元件測試：驗證 Presentation 層確實只從 Application 層的 store 取資料，
+ * 並且核心賣點「預設城市新竹 + 墨爾本」會出現在畫面上（見 CLAUDE.md 核心賣點）。
+ */
+async function seedSuccessEntries(): Promise<Record<string, WeatherEntry>> {
+  const client = createMockWeatherApiClient(() => 0);
+  const entries: Record<string, WeatherEntry> = {};
+  for (const city of DEFAULT_FAVORITE_CITIES) {
+    const forecast = await client.getCurrentAndForecast(city, 5);
+    entries[city.id] = {
+      status: 'success',
+      forecast,
+      outfitSuggestion: generateOutfitSuggestion(forecast),
+      error: null,
+    };
+  }
+  return entries;
+}
+
+describe('CityListPage', () => {
+  beforeEach(() => {
+    useFavoriteCitiesStore.setState({ cities: DEFAULT_FAVORITE_CITIES });
+    useWeatherStore.setState({ entries: {} });
+  });
+
+  it('渲染預設常用城市（新竹、墨爾本），且順序與 store 一致', async () => {
+    useWeatherStore.setState({ entries: await seedSuccessEntries() });
+
+    render(<CityListPage effectiveTheme="light" onSelectCity={() => {}} />);
+
+    const cardNames = screen.getAllByText(/^(新竹|墨爾本)$/).map((el) => el.textContent);
+    expect(cardNames).toEqual(['新竹', '墨爾本']);
+  });
+
+  it('點擊城市卡片會把該城市 id 交給 onSelectCity', async () => {
+    useWeatherStore.setState({ entries: await seedSuccessEntries() });
+    const selected: string[] = [];
+
+    render(<CityListPage effectiveTheme="light" onSelectCity={(id) => selected.push(id)} />);
+    await userEvent.click(screen.getByRole('button', { name: '查看 墨爾本 詳細預報' }));
+
+    expect(selected).toEqual([DEFAULT_FAVORITE_CITIES[1].id]);
+  });
+
+  it('尚未設定 API Key 時，每張卡片顯示明確錯誤訊息而不是白畫面', async () => {
+    render(<CityListPage effectiveTheme="light" onSelectCity={() => {}} />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/無法取得天氣資料/).length).toBe(DEFAULT_FAVORITE_CITIES.length);
+    });
+  });
+});

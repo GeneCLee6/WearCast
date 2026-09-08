@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
 import { useWeatherStore } from '../../application/stores/useWeatherStore';
 import { ForecastList } from '../components/ForecastList';
@@ -21,6 +22,15 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
   const city = useFavoriteCitiesStore((s) => s.cities.find((c) => c.id === cityId));
   const entry = useWeatherStore((s) => s.getEntry(cityId));
   const fetchWeather = useWeatherStore((s) => s.fetchWeather);
+
+  // 直接開啟詳細頁（例如分享的深層連結、重新整理）時，清單頁可能還沒抓過這個城市的資料，
+  // 因此本頁自己也要負責觸發一次載入，不能假設一定是從清單頁點進來的。
+  useEffect(() => {
+    if (city && entry.status === 'idle') {
+      fetchWeather(city);
+    }
+    // 只在城市或載入狀態改變時重新檢查，避免每次 render 都重打 API
+  }, [city, entry.status, fetchWeather]);
 
   if (!city) {
     return (
