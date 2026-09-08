@@ -60,6 +60,51 @@
   margin-top: 16px;
 }
 
+.city-list-page__hint {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  margin: 12px 0 0;
+}
+
+/* ---- 可拖曳排序的清單列（PRD.md 3.1 城市排序）---- */
+
+.city-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.city-row > .city-card {
+  flex: 1;
+  min-width: 0;
+}
+
+.city-row--dragging {
+  opacity: 0.75;
+  transform: scale(0.99);
+}
+
+.city-row__handle {
+  flex: 0 0 auto;
+  /* 44px 是觸控目標的建議最小尺寸，方便在手機上按住拖曳（DESIGN.md 觸控友善） */
+  width: 32px;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card-bg);
+  color: var(--color-text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: grab;
+  /* 關鍵：讓瀏覽器把觸控手勢交給我們處理，否則按住拖曳會變成捲動頁面 */
+  touch-action: none;
+  user-select: none;
+}
+
+.city-row__handle:active {
+  cursor: grabbing;
+}
+
 /* ---- CityCard（DESIGN.md 3.1）---- */
 
 .city-card {
@@ -154,6 +199,21 @@
   background: var(--color-accent);
   color: #fff;
   font-weight: 600;
+}
+
+.add-city-form__locate {
+  margin-top: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-card-bg);
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+.add-city-form__locate:disabled {
+  opacity: 0.6;
 }
 
 .add-city-form__message {

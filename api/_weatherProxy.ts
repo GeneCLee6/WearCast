@@ -27,8 +27,8 @@ export interface ProxyResult {
   cacheControl?: string;
 }
 
-/** 支援的操作。每個供應商都必須能回答這三種查詢，否則不得列入 PROVIDERS。 */
-export type ProxyOperation = 'current' | 'forecast' | 'geocode';
+/** 支援的操作。每個供應商都必須能回答這四種查詢，否則不得列入 PROVIDERS。 */
+export type ProxyOperation = 'current' | 'forecast' | 'geocode' | 'reverse';
 
 export interface ProxyRequestParams {
   latitude: number;
@@ -65,6 +65,8 @@ export const PROVIDERS: Record<string, ProviderDefinition> = {
           return `${base}/data/2.5/forecast?lat=${params.latitude}&lon=${params.longitude}&units=metric&appid=${apiKey}`;
         case 'geocode':
           return `${base}/geo/1.0/direct?q=${encodeURIComponent(params.query)}&limit=${params.limit}&appid=${apiKey}`;
+        case 'reverse':
+          return `${base}/geo/1.0/reverse?lat=${params.latitude}&lon=${params.longitude}&limit=${params.limit}&appid=${apiKey}`;
       }
     },
   },
@@ -81,6 +83,8 @@ export const PROVIDERS: Record<string, ProviderDefinition> = {
           return `${base}/forecast.json?key=${apiKey}&q=${encodeURIComponent(coords)}&days=${params.days}&aqi=no&alerts=no`;
         case 'geocode':
           return `${base}/search.json?key=${apiKey}&q=${encodeURIComponent(params.query)}`;
+        case 'reverse':
+          return `${base}/search.json?key=${apiKey}&q=${encodeURIComponent(coords)}`;
       }
     },
   },
@@ -152,7 +156,7 @@ export async function handleWeatherProxy(
     return { status: 503, body: { code: 'not_configured', message: NOT_CONFIGURED_MESSAGE }, cacheControl: 'no-store' };
   }
 
-  if (operation !== 'current' && operation !== 'forecast' && operation !== 'geocode') {
+  if (operation !== 'current' && operation !== 'forecast' && operation !== 'geocode' && operation !== 'reverse') {
     return { status: 400, body: { code: 'unknown_operation', message: `不支援的操作：${operation || '(空白)'}` } };
   }
 

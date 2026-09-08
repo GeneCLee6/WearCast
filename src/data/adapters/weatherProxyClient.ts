@@ -23,7 +23,7 @@ interface ProxyErrorBody {
 }
 
 export interface WeatherProxyQuery {
-  op: 'current' | 'forecast' | 'geocode';
+  op: 'current' | 'forecast' | 'geocode' | 'reverse';
   provider: WeatherProvider;
   latitude?: number;
   longitude?: number;
