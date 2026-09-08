@@ -3,6 +3,7 @@ import type { WeatherEntry } from '../../application/stores/useWeatherStore';
 import type { EffectiveTheme } from '../hooks/useTheme';
 import { formatTemperature } from '../../shared/temperature';
 import { conditionGradientClass } from '../weatherVisuals';
+import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
 import { WeatherIcon } from './WeatherIcon';
 
 interface CityCardProps {
@@ -19,6 +20,7 @@ interface CityCardProps {
  * 依 DESIGN.md 5：Dark Mode 下一律套用夜間漸層，不因天氣狀況混用其他漸層。
  */
 export function CityCard({ city, entry, effectiveTheme, onSelect, onRemove, canRemove }: CityCardProps) {
+  const unit = useTemperatureUnit((s) => s.unit);
   const gradientClass =
     effectiveTheme === 'dark' ? 'gradient-night' : entry.forecast ? conditionGradientClass(entry.forecast.current.condition) : 'gradient-cloudy';
 
@@ -44,7 +46,7 @@ export function CityCard({ city, entry, effectiveTheme, onSelect, onRemove, canR
         {entry.forecast && (
           <div className="city-card__weather">
             <WeatherIcon condition={entry.forecast.current.condition} size={32} />
-            <span className="city-card__temp">{formatTemperature(entry.forecast.current.temperatureC, 'C')}</span>
+            <span className="city-card__temp">{formatTemperature(entry.forecast.current.temperatureC, unit)}</span>
           </div>
         )}
         {entry.status === 'stale' && <div className="city-card__status">資料可能非最新</div>}

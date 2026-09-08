@@ -21,6 +21,24 @@
   margin: 0;
 }
 
+.app__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app__unit-toggle {
+  background: none;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  min-width: 44px;
+  height: 36px;
+  padding: 0 10px;
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .app__theme-toggle {
   background: none;
   border: 1px solid var(--color-border);

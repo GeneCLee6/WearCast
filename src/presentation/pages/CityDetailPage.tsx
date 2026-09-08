@@ -7,6 +7,7 @@ import { WeatherIcon } from '../components/WeatherIcon';
 import { formatTemperature } from '../../shared/temperature';
 import { formatRelativeMinutes } from '../../shared/dateFormat';
 import { conditionGradientClass } from '../weatherVisuals';
+import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
 import type { EffectiveTheme } from '../hooks/useTheme';
 
 interface CityDetailPageProps {
@@ -22,6 +23,7 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
   const city = useFavoriteCitiesStore((s) => s.cities.find((c) => c.id === cityId));
   const entry = useWeatherStore((s) => s.getEntry(cityId));
   const fetchWeather = useWeatherStore((s) => s.fetchWeather);
+  const unit = useTemperatureUnit((s) => s.unit);
 
   // 直接開啟詳細頁（例如分享的深層連結、重新整理）時，清單頁可能還沒抓過這個城市的資料，
   // 因此本頁自己也要負責觸發一次載入，不能假設一定是從清單頁點進來的。
@@ -76,13 +78,13 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
             <div className="city-detail-page__current">
               <WeatherIcon condition={entry.forecast.current.condition} size={48} />
               <span className="city-detail-page__temp">
-                {formatTemperature(entry.forecast.current.temperatureC, 'C')}
+                {formatTemperature(entry.forecast.current.temperatureC, unit)}
               </span>
             </div>
             <p className="city-detail-page__desc">{entry.forecast.current.conditionText}</p>
             {entry.forecast.current.feelsLikeC !== undefined && (
               <p className="city-detail-page__feels-like">
-                體感 {formatTemperature(entry.forecast.current.feelsLikeC, 'C')}
+                體感 {formatTemperature(entry.forecast.current.feelsLikeC, unit)}
               </p>
             )}
             {entry.status === 'stale' && (

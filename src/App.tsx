@@ -1,17 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import './App.css';
 import { CityListPage } from './presentation/pages/CityListPage';
 import { CityDetailPage } from './presentation/pages/CityDetailPage';
-import { useTheme } from './presentation/hooks/useTheme';
+import { useTheme, type EffectiveTheme } from './presentation/hooks/useTheme';
+import { useTemperatureUnit } from './presentation/hooks/useTemperatureUnit';
 import { useApiStatusStore } from './application/stores/useApiStatusStore';
 
 /**
- * App：頂層畫面切換（清單頁 / 詳細頁）。
- * 個人專案不引入 react-router 這類路由框架，僅用簡單的 state 切換兩個畫面即可（KISS，見 RULES.md 第 3 節）。
+ * App：頂層畫面與路由。
+ *
+ * 路由決策紀錄（v1.2，取代先前的 useState 切換）：
+ * MVP 階段只有兩個畫面，當時用 useState 切換是合理的 KISS 選擇。但 v1.2 起需要
+ * 「可分享的城市深層連結」（例如把墨爾本的預報網址直接傳給人、或加到手機主畫面），
+ * 而 useState 的畫面切換沒有網址、不能加書籤、重新整理就回到清單頁、瀏覽器上一頁也會直接離開 App。
+ * 這是 react-router 唯一能解決的問題，因此引入它是「為了已知且實際的需求」而不是預先設計
+ * （呼應 RULES.md 第 3 節：抽象要剛好夠用）。搭配 vercel.json 的 SPA rewrite，
+ * 直接輸入 /city/<id> 也能正確載入。
  */
 export default function App() {
-  const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
   const { effectiveTheme, preference, setThemePreference } = useTheme();
+  const unit = useTemperatureUnit((s) => s.unit);
+  const toggleUnit = useTemperatureUnit((s) => s.toggleUnit);
   const apiStatus = useApiStatusStore((s) => s.status);
   const checkApiStatus = useApiStatusStore((s) => s.checkStatus);
 
@@ -24,15 +34,27 @@ export default function App() {
     <div className="app">
       <header className="app__header">
         <h1 className="app__title">WearCast 晴衣穿搭天氣</h1>
-        <button
-          type="button"
-          className="app__theme-toggle"
-          onClick={() => setThemePreference(preference === 'dark' ? 'light' : preference === 'light' ? 'system' : 'dark')}
-          aria-label="切換深色/淺色模式"
-          title={`目前：${preference === 'system' ? '跟隨系統' : preference === 'dark' ? '深色' : '淺色'}`}
-        >
-          {effectiveTheme === 'dark' ? '🌙' : '☀️'}
-        </button>
+        <div className="app__actions">
+          <button
+            type="button"
+            className="app__unit-toggle"
+            onClick={toggleUnit}
+            aria-label={`切換溫度單位，目前為${unit === 'C' ? '攝氏' : '華氏'}`}
+          >
+            °{unit}
+          </button>
+          <button
+            type="button"
+            className="app__theme-toggle"
+            onClick={() =>
+              setThemePreference(preference === 'dark' ? 'light' : preference === 'light' ? 'system' : 'dark')
+            }
+            aria-label="切換深色/淺色模式"
+            title={`目前：${preference === 'system' ? '跟隨系統' : preference === 'dark' ? '深色' : '淺色'}`}
+          >
+            {effectiveTheme === 'dark' ? '🌙' : '☀️'}
+          </button>
+        </div>
       </header>
 
       {apiStatus === 'not-configured' && (
@@ -51,16 +73,43 @@ export default function App() {
       )}
 
       <main className="app__main">
-        {selectedCityId ? (
-          <CityDetailPage
-            cityId={selectedCityId}
-            effectiveTheme={effectiveTheme}
-            onBack={() => setSelectedCityId(null)}
-          />
-        ) : (
-          <CityListPage effectiveTheme={effectiveTheme} onSelectCity={setSelectedCityId} />
-        )}
+        <Routes>
+          <Route path="/" element={<CityListRoute effectiveTheme={effectiveTheme} />} />
+          <Route path="/city/:cityId" element={<CityDetailRoute effectiveTheme={effectiveTheme} />} />
+          {/* 未知網址一律導回清單頁，不留白畫面 */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
     </div>
+  );
+}
+
+/**
+ * 路由與畫面之間的薄接線層：把網址參數轉成頁面元件的 props。
+ * 讓 CityListPage / CityDetailPage 維持「只吃 props」的單純元件，不必自己認識 router
+ * （測試時也就不需要包一層 Router）。
+ */
+function CityListRoute({ effectiveTheme }: { effectiveTheme: EffectiveTheme }) {
+  const navigate = useNavigate();
+  return (
+    <CityListPage
+      effectiveTheme={effectiveTheme}
+      onSelectCity={(cityId) => navigate(`/city/${encodeURIComponent(cityId)}`)}
+    />
+  );
+}
+
+function CityDetailRoute({ effectiveTheme }: { effectiveTheme: EffectiveTheme }) {
+  const { cityId } = useParams<{ cityId: string }>();
+  const navigate = useNavigate();
+
+  if (!cityId) return <Navigate to="/" replace />;
+
+  return (
+    <CityDetailPage
+      cityId={decodeURIComponent(cityId)}
+      effectiveTheme={effectiveTheme}
+      onBack={() => navigate('/')}
+    />
   );
 }

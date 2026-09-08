@@ -92,7 +92,14 @@ WearCast/
 ├── ARCHITECTURE.md
 ├── CLAUDE.md
 ├── DESIGN.md
+├── DEPLOY.md                     # 部署步驟與環境變數設定
 ├── .env.example
+├── vercel.json
+├── api/                          # Vercel Serverless Function（唯一接觸 API Key 的地方）
+│   ├── weather.ts                # HTTP 入口
+│   └── _weatherProxy.ts          # 與執行環境無關的核心邏輯（Vite dev server 也共用）
+├── scripts/
+│   └── generate-icons.mjs        # 由 favicon.svg 產生 PWA 的 PNG icon
 ├── src/
 │   ├── domain/
 │   │   ├── entities/
@@ -111,7 +118,11 @@ WearCast/
 │   ├── data/
 │   │   ├── adapters/
 │   │   │   ├── OpenWeatherMapAdapter.ts
-│   │   │   └── WeatherApiComAdapter.ts
+│   │   │   ├── OpenWeatherMapGeocoding.ts
+│   │   │   ├── WeatherApiComAdapter.ts
+│   │   │   ├── BrowserGeolocationProvider.ts
+│   │   │   ├── MockWeatherApiClient.ts   # 開發/測試專用假資料
+│   │   │   └── weatherProxyClient.ts     # 呼叫自家 /api/weather 的共用工具
 │   │   ├── cache/
 │   │   │   └── LocalStorageWeatherCache.ts
 │   │   └── repositories/
@@ -119,7 +130,8 @@ WearCast/
 │   ├── application/
 │   │   └── stores/
 │   │       ├── useFavoriteCitiesStore.ts
-│   │       └── useWeatherStore.ts
+│   │       ├── useWeatherStore.ts
+│   │       └── useApiStatusStore.ts
 │   ├── presentation/
 │   │   ├── pages/
 │   │   │   ├── CityListPage.tsx
@@ -129,16 +141,22 @@ WearCast/
 │   │   │   ├── ForecastList.tsx
 │   │   │   └── OutfitSuggestionCard.tsx
 │   │   └── hooks/
-│   │       └── useOutfitSuggestion.ts
+│   │       ├── useOutfitSuggestion.ts
+│   │       ├── useTheme.ts
+│   │       ├── useTemperatureUnit.ts
+│   │       └── useDragReorder.ts
 │   ├── shared/
 │   │   ├── temperature.ts        # 攝氏/華氏轉換，集中管理（DRY）
 │   │   ├── dateFormat.ts         # 日期/時間格式化，集中管理（DRY）
 │   │   └── constants.ts          # 預設城市（新竹、墨爾本）等常數
 │   └── config/
 │       └── env.ts                # 讀取 .env 的 API Key 設定
-└── tests/
-    └── domain/
-        └── GenerateOutfitSuggestion.test.ts
+└── tests/                        # 鏡射 src/ 的層級結構
+    ├── domain/
+    ├── shared/
+    ├── data/
+    ├── presentation/
+    └── api/
 ```
 
 ## 4. 資料流說明
@@ -154,10 +172,23 @@ WearCast/
 
 ## 5. API Key／設定管理方式
 
-- 使用 `.env`（Vite 慣例為 `VITE_` 前綴，例如 `VITE_WEATHER_API_KEY`、`VITE_WEATHER_PROVIDER`）。
+**關鍵前提：`VITE_` 前綴的變數會被編譯進前端 bundle，等同公開。** 因此設定分成兩類：
+
+| 類別 | 範例 | 讀取位置 | 說明 |
+|---|---|---|---|
+| 機密（API Key） | `WEATHER_API_KEY`、`WEATHERAPI_COM_KEY` | `api/_weatherProxy.ts`（伺服器端） | **無** `VITE_` 前綴，前端永遠拿不到 |
+| 非機密（行為設定） | `VITE_WEATHER_PROVIDER`、`VITE_USE_MOCK_WEATHER` | `src/config/env.ts` | 可以被讀到也無所謂 |
+
+- 瀏覽器不直接呼叫第三方天氣 API，而是呼叫同網域的 `/api/weather` 反向代理
+  （Vercel Serverless Function：`api/weather.ts`，核心邏輯在 `api/_weatherProxy.ts`），
+  由伺服器端補上金鑰後再轉發。前端的 Adapter 因此**完全不持有金鑰**，`WeatherApiClient`
+  介面與 Domain 層不受任何影響。
+- 前端若需要知道「伺服器有沒有設定金鑰」（用來顯示設定引導畫面），透過
+  `/api/weather?op=status` 詢問，回應只有布林值，不含金鑰內容。
 - 專案根目錄提供 `.env.example` 作為範本（不含真實金鑰）。
 - `.env` 必須加入 `.gitignore`，**不可提交到版本控制**。
-- `src/config/env.ts` 集中讀取環境變數並提供型別化的設定物件，其餘程式碼一律透過此模組取得設定，不直接讀 `import.meta.env`（避免設定讀取邏輯散落各處，呼應 DRY）。
+- `src/config/env.ts` 集中讀取前端環境變數並提供型別化的設定物件，其餘程式碼一律透過此模組取得設定，不直接讀 `import.meta.env`（避免設定讀取邏輯散落各處，呼應 DRY）。
+- 部署與環境變數的實際設定步驟見 `DEPLOY.md`。
 
 ## 6. 錯誤處理與快取策略
 
@@ -175,6 +206,8 @@ WearCast/
 - **建議測試**：Data 層的 Adapter（可用假資料驗證第三方 API 回應轉換成 Domain 格式的邏輯是否正確），不需要真的打線上 API。
 - **不強制測試**：Presentation 層 UI 元件（個人專案以手動驗證為主，符合 `RULES.md` 的 KISS 原則）。
 - **不需要 E2E 測試框架**：專案規模與使用情境（個人單一使用者）不值得投入 E2E 自動化的維護成本。
+- **例外：`api/` 反向代理必須測試**。雖然它不是 Domain 層，但它是「API Key 不外洩」的守門員，
+  錯了會直接造成金鑰外流或額度被盜用，屬於安全性關鍵邏輯（見 `tests/api/weatherProxy.test.ts`）。
 
 ## 8. 與 RULES.md 的對應關係
 

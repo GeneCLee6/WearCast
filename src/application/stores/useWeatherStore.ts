@@ -5,6 +5,7 @@ import type { OutfitSuggestion } from '../../domain/entities/OutfitSuggestion';
 import { createGetForecastForCity } from '../../domain/usecases/GetForecastForCity';
 import { generateOutfitSuggestion } from '../../domain/usecases/GenerateOutfitSuggestion';
 import { createOpenWeatherMapAdapter } from '../../data/adapters/OpenWeatherMapAdapter';
+import { createWeatherApiComAdapter } from '../../data/adapters/WeatherApiComAdapter';
 import { createMockWeatherApiClient } from '../../data/adapters/MockWeatherApiClient';
 import { createLocalStorageWeatherCache } from '../../data/cache/LocalStorageWeatherCache';
 import { appConfig } from '../../config/env';
@@ -20,10 +21,21 @@ import { appConfig } from '../../config/env';
  * 「伺服器尚未設定金鑰」會由代理回傳 503 + 明確訊息，走一般的錯誤降級流程，前端不需要特別判斷。
  */
 
+/**
+ * 依設定挑選 Adapter。這是整個專案唯一知道「現在用哪個供應商」的地方——
+ * 新增供應商只需要在這張對照表加一行，Domain / Presentation 完全不需要改（OCP）。
+ */
 function resolveWeatherApiClient() {
   // 開發專用的假資料通道（見 src/config/env.ts，正式建置一律為 false）
   if (appConfig.useMockWeather) return createMockWeatherApiClient();
-  return createOpenWeatherMapAdapter();
+
+  switch (appConfig.weatherProvider) {
+    case 'weatherapi':
+      return createWeatherApiComAdapter();
+    case 'openweathermap':
+    default:
+      return createOpenWeatherMapAdapter();
+  }
 }
 
 const weatherApiClient = resolveWeatherApiClient();

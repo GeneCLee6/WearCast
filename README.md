@@ -86,9 +86,23 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 會自動跑�
 
 依 `ARCHITECTURE.md` 第 3 節的分層架構（Domain / Data / Application / Presentation / shared / config），詳見該文件。
 
-## 已知限制（v1 scaffold）
+## 功能現況
 
-- OpenWeatherMap 免費方案的多日預報實際約 5–6 天，非完整 7 天（見上方說明）。
-- PWA 圖示暫用現有的 `public/favicon.svg`（SVG），未另外產生多尺寸 PNG icon；正式上線前建議補上 192x192 / 512x512 PNG。
-- 城市清單拖曳排序目前僅實作資料層邏輯（`ManageFavoriteCities.reorder`），UI 尚未做拖曳互動（v1.1 範圍，見 `PRD.md` 第 7 節）。
-- 尚未經過瀏覽器實際操作驗證（開發環境無瀏覽器可用），僅驗證了型別檢查、建置、單元測試通過，以及 dev server 能正常回應 HTTP 請求。
+- 常用城市清單（預設新竹、墨爾本），可搜尋新增、刪除、**拖曳排序**（也支援鍵盤 ↑ ↓）。
+- 「📍 使用目前位置」以瀏覽器定位新增城市，權限被拒/不支援/逾時都有明確提示。
+- 當前天氣 + 多日預報、穿搭建議（16 條規則，涵蓋氣溫、降雨、風速、濕度、日夜溫差、紫外線）。
+- 深色/淺色模式、**攝氏/華氏切換**，兩者偏好都持久化於 localStorage。
+- 城市有各自的網址（`/city/<id>`），可分享、可加書籤、可重新整理。
+- 兩個天氣供應商 Adapter：OpenWeatherMap（預設）與 WeatherAPI.com（`VITE_WEATHER_PROVIDER=weatherapi`）。
+
+## 已知限制
+
+- **尚未實際部署，也還沒用真實 API Key 驗證過。** Gene 目前還沒有 OpenWeatherMap 金鑰，
+  所以「打到真實 API 後資料是否正確」尚未經過線上驗證；程式碼路徑本身已用假資料與單元測試覆蓋。
+- OpenWeatherMap 免費方案的多日預報實際約 5–6 天，非完整 7 天（見上方說明）；
+  WeatherAPI.com 免費方案則只有 3 天。兩者都不會捏造資料，天數不足就是回傳較少的項目。
+- OpenWeatherMap 的免費端點不提供紫外線指數與「當下」的降雨機率，因此這兩個欄位為 `undefined`，
+  相關的穿搭規則在使用 OpenWeatherMap 時不會觸發（改用 WeatherAPI.com 則有 UV）。
+- 尚未購買自訂網域，部署後會是 `*.vercel.app` 網址；掛自己網域的步驟見 `DEPLOY.md` 第 3 節。
+- 沒有 E2E 自動化測試（個人專案規模不值得，見 `ARCHITECTURE.md` 第 7 節）；
+  但已用瀏覽器手動走過清單頁、詳細頁、主題切換、單位切換、拖曳排序、深層連結，主控台無 App 錯誤。
