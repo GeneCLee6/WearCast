@@ -27,7 +27,12 @@ WearCast（晴衣穿搭天氣）：個人使用的天氣 App，核心功能是�
 - 沒有金鑰時可用 `VITE_USE_MOCK_WEATHER=true`（僅開發模式）以假資料驗證畫面。
 - 尚未部署、也尚未用真實金鑰驗證過線上資料；其餘已知限制見 `README.md`「已知限制」段落。
 - 測試現況：Domain、shared、Data（含兩個 Adapter 與定位）、Presentation 元件、
-  以及 `api/` 反向代理都有測試，`tests/` 鏡射 `src/` 的層級結構。
+  以及 `api/` 反向代理與共用骨架都有測試，`tests/` 鏡射 `src/` 的層級結構。
+- 版面為整頁響應式（側欄 + 主內容），斷點與區域定義見 `DESIGN.md` 3.0。
+  **改任何寬螢幕版面前，先確認 `< 1024px` 的手機單欄流程不會退步**（這是 PWA 的主要使用情境）。
+- **下一步方向（尚未實作）**：擴充成 AI 對話與搜尋 agent，需求見 `PRD.md` 第 8 節、
+  架構落點見 `ARCHITECTURE.md` 第 9 節。目前程式碼中沒有任何 AI 實作，也沒有 LLM SDK 相依套件；
+  版面與 `api/` 的共用骨架已預先為此留好位置。
 
 ## 開發規範（不重述，直接參照）
 
@@ -62,4 +67,5 @@ WearCast（晴衣穿搭天氣）：個人使用的天氣 App，核心功能是�
 | 新增城市清單相關功能（如收藏排序） | Domain 邏輯放 `domain/usecases/ManageFavoriteCities.ts`，持久化實作放 `data/repositories/LocalStorageFavoriteCitiesRepository.ts` |
 | 調整視覺樣式/配色 | 先查 `DESIGN.md` 是否已定義對應色票/元件規範，避免自創與既有風格不一致的樣式 |
 | 新增一個畫面/路由 | 在 `src/App.tsx` 的 `<Routes>` 加一條路由，並用薄的 Route 元件把網址參數轉成頁面 props（頁面元件本身不認識 router，測試才不需要包 Router） |
+| 新增一條伺服器端路由（如未來的 `/api/chat`） | 新增 `api/_<name>Proxy.ts` 匯出 `ApiRouteHandler`、新增 `api/<name>.ts` 用 `createJsonEndpoint` 包起來、在 `api/_routes.ts` 加一行；不需要動 `vite.config.ts` 或既有路由 |
 | 部署、環境變數、網域設定 | 見 `DEPLOY.md` |

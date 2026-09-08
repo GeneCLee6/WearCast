@@ -220,3 +220,83 @@ WearCast/
 - **DIP** → 對應 Application/Domain 層只依賴 Domain 定義的介面，不依賴 Data 層的具體實作（見第 2.3、2.4 節的箭頭方向）。
 
 詳細範例請見 `RULES.md`。
+
+## 9. v2 規劃：AI 對話 / 搜尋 agent 的架構落點
+
+> 狀態：**尚未實作**。本節只描述「未來要做時應該放在哪一層」，目前程式碼中沒有任何 AI 相關實作、
+> 也沒有安裝任何 LLM SDK。產品面的需求見 `PRD.md` 第 8 節。
+
+### 9.1 為什麼現在就寫下來
+
+WearCast 預期會擴充成帶有 AI 對話與搜尋能力的專案。如果不先想清楚落點，最容易犯的兩個錯是：
+（1）在 React 元件裡直接呼叫 LLM API，讓金鑰外洩、業務邏輯散落 UI；
+（2）為了塞進 AI 而改動 Domain 層。本節的目的就是讓未來的實作**不需要動到 Domain**。
+
+### 9.2 分層落點（與 WeatherApiClient 完全同構）
+
+AI 只是「另一個外部服務」，因此套用與天氣供應商一模一樣的模式：
+
+| 層 | 新增內容 | 說明 |
+|---|---|---|
+| **Domain** | `interfaces/ChatCompletionClient.ts`（抽象介面）<br>`entities/ChatMessage.ts`（實體）<br>`usecases/AnswerWeatherQuestion.ts`（用例） | 只定義「合約」與「流程」，**不 import 任何 LLM SDK**，與 `WeatherApiClient` 的地位相同 |
+| **Data** | `adapters/<供應商>ChatAdapter.ts` | 實作 `ChatCompletionClient`，把供應商的原始回應轉成 Domain 的 `ChatMessage`。換供應商＝新增一個 Adapter（OCP） |
+| **Application** | `stores/useChatStore.ts` | 管理對話歷程、串流中的狀態、錯誤與降級；呼叫 Domain 用例，注入要用哪個 Adapter（DIP） |
+| **Presentation** | `components/ChatPanel.tsx` | 只負責顯示訊息與輸入框，不含任何提示詞組裝或 API 呼叫邏輯（SRP） |
+
+介面草案（**尚未建立此檔案**）：
+
+```ts
+// domain/interfaces/ChatCompletionClient.ts（未來）
+export interface ChatCompletionClient {
+  /** 送出對話並取得回覆；以 AsyncIterable 支援逐字串流，供應商不支援串流時一次吐完整段即可（LSP） */
+  streamReply(messages: ChatMessage[], context: WeatherGroundingContext): AsyncIterable<string>;
+}
+```
+
+`GeolocationProvider` 與 `WeatherApiClient` 分開的理由（ISP）在這裡同樣適用：
+`ChatCompletionClient` 是獨立介面，天氣 Adapter 不會被迫實作對話方法。
+
+### 9.3 金鑰處理：沿用第 5 節的反向代理
+
+LLM 金鑰與天氣金鑰面臨完全相同的問題，因此走完全相同的路徑，**不另外發明機制**：
+
+```
+瀏覽器 ──► /api/chat（Vercel Function）──► LLM 供應商
+                ▲ 在這裡才補上伺服器端的 LLM 金鑰（無 VITE_ 前綴）
+```
+
+`api/` 已為此預先整理好（v1.2 完成）：
+
+- `api/_serverless.ts`：所有路由共用的骨架——環境變數讀取（`ServerEnv`）、統一的
+  `{ code, message }` 錯誤格式、HTTP 方法檢查、例外兜底、回應標頭（刻意不設 CORS）。
+- `api/_routes.ts`：路由表，本機 dev server 依此掛載中介層。
+
+因此新增 `/api/chat` 的完整步驟是：
+
+1. 新增 `api/_chatProxy.ts`，匯出一個 `ApiRouteHandler`。
+2. 新增 `api/chat.ts`：`export default createJsonEndpoint(handleChatProxy, ['POST'])`。
+3. 在 `api/_routes.ts` 加一行。
+
+不需要修改 `vite.config.ts`，也不需要動到既有的 `/api/weather`（OCP）。
+串流回應（SSE / chunked）是這條路徑上唯一需要額外處理的地方——`writeApiResult` 是為
+一次性 JSON 設計的，串流需要另一個對應的寫出函式，但共用同一套環境變數與錯誤格式。
+
+### 9.4 grounding：把預報資料餵給 AI
+
+回答必須以實際資料為依據，而這些資料 App 已經有了（`useWeatherStore` 內的
+`WeatherForecast` 與 `GenerateOutfitSuggestion` 算出的 `OutfitSuggestion`）。
+
+建議做法：
+
+- 由 **Domain 用例** `AnswerWeatherQuestion` 負責把「使用者問題 + 相關城市的 `WeatherForecast`
+  + 規則式 `OutfitSuggestion`」組成 `WeatherGroundingContext`，再交給 `ChatCompletionClient`。
+  這樣「要餵什麼資料進去」是可測試的純邏輯，不是散在元件或提示詞字串裡。
+- **規則引擎不被取代**：`GenerateOutfitSuggestion` 的結果作為 grounding 的一部分送進去，
+  讓 AI 負責「解釋、比較、回答開放式問題」，而確定性的門檻判斷仍由規則負責。
+- LLM 不可用或未設定金鑰時，`useChatStore` 回到「顯示規則式建議」的降級路徑，
+  與第 6 節的天氣降級策略一致。
+
+### 9.5 版面
+
+`DESIGN.md` 3.0 的版面已預留聊天面板位置（`grid-area: chat`）：只要加入
+`<aside className="app__chat">`，寬螢幕會自動從兩欄變成三欄，不需重寫版面。

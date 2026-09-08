@@ -1,44 +1,42 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { handleWeatherProxy, type WeatherProxyEnv } from './api/_weatherProxy.ts'
-
-const WEATHER_API_PATH = '/api/weather'
+// 這兩個 import 加上 .ts 副檔名是為了配合 Vite 未來的 native config loader；
+// 但 api/ 內部彼此的 import 必須維持「不加副檔名」，因為那是 Vercel 打包 function 時的解析方式。
+// 因此建置時仍會看到一則關於 api/ 內部 import 的相容性警告，屬預期行為。
+import { API_ROUTES } from './api/_routes.ts'
+import { jsonError, writeApiResult, type ServerEnv } from './api/_serverless.ts'
 
 /**
- * 本機開發用的 /api/weather 中介層。
- * `vite dev` 不會執行 Vercel 的 serverless function，因此這裡直接掛上同一份 handleWeatherProxy 邏輯，
+ * 本機開發用的 /api/* 中介層。
+ * `vite dev` 不會執行 Vercel 的 serverless function，因此這裡直接掛上同一份 handler 邏輯，
  * 讓 `npm run dev` 不需要另外安裝/啟動 `vercel dev` 就能完整運作（KISS，見 README「本機開發」段落）。
+ *
+ * 路由取自 api/_routes.ts，因此未來新增伺服器端路由（例如 v2 的 /api/chat）
+ * 只要在那張表加一行，不需要修改這個檔案（OCP）。
  *
  * 重點：金鑰是在 Node 端（vite 的開發伺服器程序）讀取的，不會進入前端 bundle，
  * 行為與正式環境的 serverless function 一致。
  */
-function wearcastWeatherApiPlugin(mode: string): Plugin {
+function wearcastApiPlugin(mode: string): Plugin {
   // 第三個參數傳空字串＝載入所有環境變數（含沒有 VITE_ 前綴的伺服器端金鑰）
-  const env = loadEnv(mode, process.cwd(), '') as WeatherProxyEnv
+  const env = loadEnv(mode, process.cwd(), '') as ServerEnv
 
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
-    if (!req.url || !req.url.split('?')[0].startsWith(WEATHER_API_PATH)) {
+    const path = req.url?.split('?')[0]
+    const handler = path ? API_ROUTES[path] : undefined
+    if (!req.url || !handler) {
       next()
       return
     }
 
-    handleWeatherProxy(req.url, { ...env, ...process.env })
-      .then((result) => {
-        res.statusCode = result.status
-        res.setHeader('content-type', 'application/json; charset=utf-8')
-        res.setHeader('cache-control', 'no-store')
-        res.end(JSON.stringify(result.body))
-      })
-      .catch(() => {
-        res.statusCode = 500
-        res.setHeader('content-type', 'application/json; charset=utf-8')
-        res.end(JSON.stringify({ code: 'proxy_failed', message: '本機天氣代理發生未預期的錯誤' }))
-      })
+    handler(req.url, { ...env, ...process.env })
+      .then((result) => writeApiResult(res, { ...result, cacheControl: 'no-store' }))
+      .catch(() => writeApiResult(res, jsonError(500, 'internal_error', '本機 API 代理發生未預期的錯誤')))
   }
 
   return {
-    name: 'wearcast-weather-api',
+    name: 'wearcast-api',
     configureServer(server) {
       server.middlewares.use(middleware)
     },
@@ -51,7 +49,7 @@ function wearcastWeatherApiPlugin(mode: string): Plugin {
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   plugins: [
-    wearcastWeatherApiPlugin(mode),
+    wearcastApiPlugin(mode),
     react(),
     VitePWA({
       registerType: 'autoUpdate',

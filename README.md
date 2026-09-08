@@ -94,6 +94,14 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 會自動跑�
 - 深色/淺色模式、**攝氏/華氏切換**，兩者偏好都持久化於 localStorage。
 - 城市有各自的網址（`/city/<id>`），可分享、可加書籤、可重新整理。
 - 兩個天氣供應商 Adapter：OpenWeatherMap（預設）與 WeatherAPI.com（`VITE_WEATHER_PROVIDER=weatherapi`）。
+- **整頁響應式版面**：寬螢幕為「左側城市側欄 + 右側預報主內容」同時可見；
+  手機維持單欄流程。斷點與版面規範見 `DESIGN.md` 3.0。
+
+## 之後的方向（尚未實作）
+
+擴充成 **AI 對話與搜尋 agent**：用自然語言問「我明天去墨爾本要穿什麼？」，
+並以實際預報資料為依據回答。需求規劃見 `PRD.md` 第 8 節，架構落點見 `ARCHITECTURE.md` 第 9 節。
+目前**沒有任何 AI 實作、也沒有安裝 LLM SDK**；版面與伺服器端路由骨架已預先留好擴充位置。
 
 ## 已知限制
 

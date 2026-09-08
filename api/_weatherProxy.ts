@@ -11,21 +11,16 @@
  * 檔名以底線開頭：Vercel 不會把 `api/_*.ts` 當成對外端點，只當成被 import 的模組。
  */
 
-/** 伺服器端環境變數（絕對不可加 VITE_ 前綴，否則會被打包進前端） */
-export interface WeatherProxyEnv {
-  /** OpenWeatherMap 的 API Key */
-  WEATHER_API_KEY?: string;
-  /** WeatherAPI.com 的 API Key（第二個供應商，見 ARCHITECTURE.md OCP 段落） */
-  WEATHERAPI_COM_KEY?: string;
-  [key: string]: string | undefined;
-}
+import { jsonError, type ApiResult, type ServerEnv } from './_serverless';
 
-export interface ProxyResult {
-  status: number;
-  body: unknown;
-  /** 建議的 Cache-Control 標頭，讓 CDN 也能吸收一部分重複查詢，保護免費方案額度 */
-  cacheControl?: string;
-}
+/**
+ * 伺服器端環境變數。型別定義在 _serverless.ts（所有路由共用），
+ * 這裡保留別名讓本模組的呼叫端讀起來仍然貼近「天氣代理」的語意。
+ */
+export type WeatherProxyEnv = ServerEnv;
+
+/** 代理的回應。與其他伺服器端路由共用同一個形狀（見 _serverless.ts）。 */
+export type ProxyResult = ApiResult;
 
 /** 支援的操作。每個供應商都必須能回答這四種查詢，否則不得列入 PROVIDERS。 */
 export type ProxyOperation = 'current' | 'forecast' | 'geocode' | 'reverse';
@@ -148,29 +143,29 @@ export async function handleWeatherProxy(
 
   const provider = PROVIDERS[providerId];
   if (!provider) {
-    return { status: 400, body: { code: 'unknown_provider', message: `不支援的天氣供應商：${providerId}` } };
+    return jsonError(400, 'unknown_provider', `不支援的天氣供應商：${providerId}`);
   }
 
   const apiKey = (env[provider.envKey] ?? '').trim();
   if (!apiKey) {
-    return { status: 503, body: { code: 'not_configured', message: NOT_CONFIGURED_MESSAGE }, cacheControl: 'no-store' };
+    return jsonError(503, 'not_configured', NOT_CONFIGURED_MESSAGE);
   }
 
   if (operation !== 'current' && operation !== 'forecast' && operation !== 'geocode' && operation !== 'reverse') {
-    return { status: 400, body: { code: 'unknown_operation', message: `不支援的操作：${operation || '(空白)'}` } };
+    return jsonError(400, 'unknown_operation', `不支援的操作：${operation || '(空白)'}`);
   }
 
   // ---- 參數驗證：只放行合法輸入，避免把任意字串接到上游 URL 上 ----
   const query = (search.get('q') ?? '').slice(0, 100);
   if (operation === 'geocode' && query.trim() === '') {
-    return { status: 400, body: { code: 'invalid_query', message: '請提供要搜尋的城市名稱' } };
+    return jsonError(400, 'invalid_query', '請提供要搜尋的城市名稱');
   }
 
   const latitude = parseNumber(search.get('lat'));
   const longitude = parseNumber(search.get('lon'));
   if (operation !== 'geocode') {
     if (latitude === null || longitude === null || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
-      return { status: 400, body: { code: 'invalid_coordinates', message: '經緯度參數不正確' } };
+      return jsonError(400, 'invalid_coordinates', '經緯度參數不正確');
     }
   }
 
@@ -185,23 +180,20 @@ export async function handleWeatherProxy(
   const upstreamUrl = provider.buildUrl(operation, params, apiKey);
   if (new URL(upstreamUrl).host !== provider.allowedHost) {
     // 理論上不會發生，但保留這道防線避免日後改動不小心讓代理變成任意轉發
-    return { status: 500, body: { code: 'invalid_upstream', message: '代理目標不在允許清單中' } };
+    return jsonError(500, 'invalid_upstream', '代理目標不在允許清單中');
   }
 
   try {
     const response = await fetchImpl(upstreamUrl);
     if (!response.ok) {
       if (response.status === 429) {
-        return { status: 429, body: { code: 'rate_limited', message: '已達天氣 API 查詢上限，請稍後再試' } };
+        return jsonError(429, 'rate_limited', '已達天氣 API 查詢上限，請稍後再試');
       }
       if (response.status === 401 || response.status === 403) {
         // 不把上游的原始錯誤內容回傳，避免任何金鑰相關資訊外流
-        return { status: 502, body: { code: 'upstream_auth_failed', message: '天氣 API 金鑰無效或尚未啟用' } };
+        return jsonError(502, 'upstream_auth_failed', '天氣 API 金鑰無效或尚未啟用');
       }
-      return {
-        status: 502,
-        body: { code: 'upstream_error', message: `天氣 API 請求失敗（狀態碼 ${response.status}）` },
-      };
+      return jsonError(502, 'upstream_error', `天氣 API 請求失敗（狀態碼 ${response.status}）`);
     }
 
     return {
@@ -211,6 +203,6 @@ export async function handleWeatherProxy(
       cacheControl: 'public, max-age=0, s-maxage=600, stale-while-revalidate=1200',
     };
   } catch {
-    return { status: 502, body: { code: 'upstream_unreachable', message: '無法連線到天氣 API，請稍後再試' } };
+    return jsonError(502, 'upstream_unreachable', '無法連線到天氣 API，請稍後再試');
   }
 }
