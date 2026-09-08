@@ -1,0 +1,32 @@
+name: CI
+
+# 每次 push 與對 main 的 PR 都跑一次：安裝 → lint → 型別檢查/建置 → 測試。
+# 不需要任何 API Key：金鑰只在伺服器端（Vercel 環境變數）使用，測試以假資料驗證。
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: 安裝依賴
+        run: npm ci
+
+      - name: Lint（oxlint）
+        run: npm run lint
+
+      - name: 型別檢查與建置
+        run: npm run build
+
+      - name: 單元測試與元件測試（Vitest）
+        run: npm run test

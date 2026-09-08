@@ -33,9 +33,17 @@ npm install
 2. 前往 [OpenWeatherMap](https://openweathermap.org/api) 註冊帳號（免費）。
 3. 登入後到 [API keys](https://home.openweathermap.org/api_keys) 頁面建立一組 API Key。
    - 新申請的 Key 通常需要等待數分鐘到數小時才會啟用，若一開始收到 401 錯誤屬正常現象，稍後再試即可。
-4. 將 Key 填入 `.env` 的 `VITE_WEATHER_API_KEY`。
+4. 將 Key 填入 `.env` 的 **`WEATHER_API_KEY`**。
+
+> ⚠️ **注意變數名稱沒有 `VITE_` 前綴，這是刻意的。**
+> Vite 會把所有 `VITE_` 開頭的變數「編譯進前端 JS bundle」，一旦部署上線，任何人打開 DevTools
+> 都能讀到金鑰。因此 WearCast 的金鑰只放在伺服器端，由 `/api/weather` 這層反向代理
+> （`api/weather.ts`）在伺服器上補進請求裡，瀏覽器永遠拿不到。詳見 [`DEPLOY.md`](DEPLOY.md)。
 
 `.env` 已列在 `.gitignore`，不會被提交到版本控制。**未設定 API Key 時 App 仍可開啟**，會顯示明確的設定提示，不會白畫面或崩潰。
+
+若還沒有 API Key、但想看到「有天氣資料」的畫面，可在 `.env` 加上 `VITE_USE_MOCK_WEATHER=true`
+使用內建假資料（`src/data/adapters/MockWeatherApiClient.ts`，僅開發模式生效）。
 
 ### 3. 啟動開發伺服器
 
@@ -44,6 +52,9 @@ npm run dev
 ```
 
 預設會在 `http://localhost:5173` 開啟（實際埠號以終端機輸出為準）。
+
+`vite dev` 本身不會執行 Vercel 的 serverless function，因此 `vite.config.ts` 內建了一個開發用中介層，
+直接掛上與正式環境同一份的代理邏輯——**不需要另外安裝或啟動 `vercel dev`**，`npm run dev` 就是完整可用的。
 
 ### 4. 執行測試
 
@@ -57,10 +68,19 @@ npm run test:watch  # 監看模式
 ### 5. 建置與檢查
 
 ```bash
-npm run build   # tsc 型別檢查 + vite build，輸出到 dist/
-npm run lint    # oxlint 靜態檢查
-npm run preview # 預覽 build 後的產物
+npm run build     # tsc 型別檢查 + vite build，輸出到 dist/
+npm run typecheck # 只做型別檢查
+npm run lint      # oxlint 靜態檢查
+npm run preview   # 預覽 build 後的產物
+npm run icons     # 由 public/favicon.svg 重新產生 PWA 的 PNG icon（改圖時才需要）
 ```
+
+GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 會自動跑上述 lint、build、test。
+
+## 部署
+
+部署到 Vercel 的完整步驟、環境變數設定、以及日後要掛自己網域（`wearcast.<你的網域>`）的做法，
+見 [`DEPLOY.md`](DEPLOY.md)。
 
 ## 專案結構
 

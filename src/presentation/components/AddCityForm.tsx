@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { City } from '../../domain/entities/City';
 import { searchCities } from '../../data/adapters/OpenWeatherMapGeocoding';
-import { appConfig } from '../../config/env';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
 
 /**
@@ -19,16 +18,10 @@ export function AddCityForm() {
     e.preventDefault();
     if (!query.trim()) return;
 
-    if (!appConfig.isWeatherApiConfigured) {
-      setStatus('error');
-      setErrorMessage('尚未設定天氣 API Key，無法搜尋城市（請設定 .env 的 VITE_WEATHER_API_KEY）');
-      return;
-    }
-
     setStatus('loading');
     setErrorMessage(null);
     try {
-      const found = await searchCities(query, appConfig.weatherApiKey);
+      const found = await searchCities(query);
       setResults(found);
       setStatus(found.length === 0 ? 'empty' : 'idle');
     } catch (err) {

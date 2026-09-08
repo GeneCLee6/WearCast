@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import './App.css';
 import { CityListPage } from './presentation/pages/CityListPage';
 import { CityDetailPage } from './presentation/pages/CityDetailPage';
 import { useTheme } from './presentation/hooks/useTheme';
-import { appConfig } from './config/env';
+import { useApiStatusStore } from './application/stores/useApiStatusStore';
 
 /**
  * App：頂層畫面切換（清單頁 / 詳細頁）。
@@ -12,6 +12,13 @@ import { appConfig } from './config/env';
 export default function App() {
   const [selectedCityId, setSelectedCityId] = useState<string | null>(null);
   const { effectiveTheme, preference, setThemePreference } = useTheme();
+  const apiStatus = useApiStatusStore((s) => s.status);
+  const checkApiStatus = useApiStatusStore((s) => s.checkStatus);
+
+  // 啟動時問一次伺服器「有沒有設定天氣 API Key」，用來決定是否顯示設定引導橫幅
+  useEffect(() => {
+    checkApiStatus();
+  }, [checkApiStatus]);
 
   return (
     <div className="app">
@@ -28,10 +35,18 @@ export default function App() {
         </button>
       </header>
 
-      {!appConfig.isWeatherApiConfigured && (
+      {apiStatus === 'not-configured' && (
         <div className="app__api-banner" role="alert">
-          尚未設定天氣 API Key：請複製 <code>.env.example</code> 為 <code>.env</code>，並填入
-          <code>VITE_WEATHER_API_KEY</code>（詳見 README.md）。在設定完成前，天氣資料無法顯示。
+          尚未設定天氣 API Key：本機請在 <code>.env</code> 設定 <code>WEATHER_API_KEY</code>（注意
+          <strong>沒有</strong> <code>VITE_</code> 前綴，金鑰只留在伺服器端）；部署到 Vercel 則在專案的
+          Environment Variables 設定同名變數。詳見 README.md。
+        </div>
+      )}
+
+      {apiStatus === 'unreachable' && (
+        <div className="app__api-banner" role="alert">
+          找不到天氣服務 <code>/api/weather</code>：請用 <code>npm run dev</code> 或 <code>vercel dev</code> 啟動，
+          單純的靜態檔案伺服器無法提供這個端點（詳見 README.md）。
         </div>
       )}
 
