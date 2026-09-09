@@ -61,19 +61,26 @@ export function AddCityForm() {
     }
   }, []);
 
-  // 防抖：查詢字串穩定下來才送出。清空時立刻收掉結果，不等待。
+  // 防抖：查詢字串穩定下來才送出。
+  // 「清空輸入框要立刻清結果」則交給 handleQueryChange 處理，不在這裡同步 setState
+  // （effect 內同步 setState 會多觸發一輪 render，oxlint 的 set-state-in-effect 也會擋）。
   useEffect(() => {
     const term = query.trim();
-    if (!term) {
+    if (!term) return;
+    const timer = window.setTimeout(() => void runSearch(term), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query, runSearch]);
+
+  function handleQueryChange(value: string) {
+    setQuery(value);
+    // 清空（或只剩空白）時立刻收掉結果，不等防抖，也讓仍在飛行中的回應失效
+    if (!value.trim()) {
       requestId.current += 1;
       setResults([]);
       setStatus('idle');
       setErrorMessage(null);
-      return;
     }
-    const timer = window.setTimeout(() => void runSearch(term), SEARCH_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [query, runSearch]);
+  }
 
   function handleSubmit(e: React.FormEvent) {
     // 按 Enter 時不等防抖，立刻搜尋
@@ -122,7 +129,7 @@ export function AddCityForm() {
           <input
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => handleQueryChange(e.target.value)}
             placeholder={strings.addCity.searchPlaceholder}
             aria-label={strings.addCity.searchLabel}
             className="add-city__input"
