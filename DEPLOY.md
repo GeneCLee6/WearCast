@@ -1,105 +1,118 @@
-# WearCast 部署指南（Vercel）
+# WearCast deployment guide (Vercel)
 
-本文件說明如何把 WearCast 部署到 Vercel，以及 API Key 的正確保管方式。
+How to deploy WearCast to Vercel, and how the API key is kept safe.
 
-## 0. 先理解：為什麼一定要有 `/api/weather` 這層代理
+## 0. Background: why the `/api/weather` proxy has to exist
 
-Vite 只會把 **`VITE_` 前綴**的環境變數注入前端程式碼，而注入的方式是「**編譯進 JS bundle**」。
-也就是說，只要用 `VITE_WEATHER_API_KEY` 管理金鑰，網站一上線，任何人打開 DevTools 搜尋
-bundle 就能拿到你的 OpenWeatherMap 金鑰，額度會被別人用光。
+Vite only injects **`VITE_`-prefixed** environment variables into client code, and it does so by
+**compiling them into the JS bundle**. So if the key were managed as `VITE_WEATHER_API_KEY`, anyone
+could open DevTools on the live site, search the bundle, and walk away with your OpenWeatherMap key —
+and your quota.
 
-因此 WearCast 的架構是：
+WearCast is therefore built like this:
 
 ```
-瀏覽器  ──►  /api/weather（Vercel Serverless Function，同網域）  ──►  OpenWeatherMap
-             ▲ 在這裡才補上 WEATHER_API_KEY（伺服器端環境變數）
+browser  ──►  /api/weather (Vercel serverless function, same origin)  ──►  OpenWeatherMap
+              ▲ WEATHER_API_KEY (server-side env var) is added here, and only here
 ```
 
-- `api/weather.ts`：Vercel Serverless Function 入口（只負責接 HTTP）。
-- `api/_weatherProxy.ts`：與執行環境無關的核心邏輯（參數驗證、供應商註冊表、錯誤轉換）。
-  檔名以 `_` 開頭，Vercel 不會把它當成對外端點。
-- 前端的 `OpenWeatherMapAdapter` 只呼叫 `/api/weather`，**不持有任何金鑰**；
-  `WeatherApiClient` 介面完全沒變，Domain 層不受影響。
+- `api/weather.ts`: the Vercel serverless function entry point (HTTP plumbing only).
+- `api/_weatherProxy.ts`: the runtime-agnostic core logic (parameter validation, the provider
+  registry, error translation). The leading `_` stops Vercel treating it as a public endpoint.
+- The client-side `OpenWeatherMapAdapter` only calls `/api/weather` and **holds no key at all**. The
+  `WeatherApiClient` interface is unchanged, so the Domain layer is unaffected.
 
-## 1. 本機開發
+## 1. Local development
 
-`vite dev` 預設不會執行 Vercel 的 serverless function，所以 `vite.config.ts` 內建了一個
-dev/preview 中介層（`wearcastWeatherApiPlugin`），直接掛上同一份 `handleWeatherProxy` 邏輯。
+`vite dev` does not run Vercel serverless functions, so `vite.config.ts` mounts a dev/preview
+middleware (`wearcastWeatherApiPlugin`) that reuses the exact same `handleWeatherProxy` logic.
 
 ```bash
-cp .env.example .env      # 然後在 .env 填入 WEATHER_API_KEY（注意：沒有 VITE_ 前綴）
+cp .env.example .env      # then set WEATHER_API_KEY in .env (note: no VITE_ prefix)
 npm install
-npm run dev               # http://localhost:5173，/api/weather 可直接使用
+npm run dev               # http://localhost:5173, with /api/weather working
 ```
 
-不需要安裝 `vercel` CLI。若你想以「和正式環境完全一致」的方式驗證 serverless function 本身，
-也可以改用：
+The `vercel` CLI is not required. If you want to exercise the serverless function exactly as
+production does:
 
 ```bash
 npm i -g vercel
 vercel dev
 ```
 
-兩者行為相同，日常開發用 `npm run dev` 即可。
+Both behave the same; `npm run dev` is fine for day-to-day work.
 
-### 沒有 API Key 時怎麼開發？
+### Developing without an API key
 
-App 在未設定金鑰時會顯示明確的設定引導橫幅，不會白畫面。若想看到「有天氣資料」的畫面，
-可在 `.env` 加上 `VITE_USE_MOCK_WEATHER=true` 使用假資料（僅開發模式生效，正式建置一律忽略）。
+Without a key the app shows a clear setup banner rather than a blank screen. To see the UI populated
+with weather, add `VITE_USE_MOCK_WEATHER=true` to `.env` (development mode only — production builds
+ignore it).
 
-## 2. 部署到 Vercel（預設 *.vercel.app 網址）
+## 2. Deploy to Vercel (default *.vercel.app URL)
 
-1. 到 <https://vercel.com> 用 GitHub 帳號登入，選 **Add New… → Project**，
-   匯入 `GeneCLee6/wearcast` repo。
-2. Framework Preset 會自動偵測為 **Vite**；Build Command `npm run build`、
-   Output Directory `dist` 已寫在 `vercel.json`，不需要手動改。
-3. 在 **Settings → Environment Variables** 新增（Production / Preview / Development 都要勾）：
+1. Sign in at <https://vercel.com> with GitHub, choose **Add New… → Project**, and import the
+   `GeneCLee6/wearcast` repository.
+2. The framework preset is detected as **Vite**. `vercel.json` already sets the build command
+   (`npm run build`) and output directory (`dist`), so nothing needs changing by hand.
+3. Under **Settings → Environment Variables**, add the following (tick Production, Preview and
+   Development):
 
-   | Name | Value | 說明 |
+   | Name | Value | Notes |
    |---|---|---|
-   | `WEATHER_API_KEY` | 你的 OpenWeatherMap 金鑰 | **不要**加 `VITE_` 前綴 |
-   | `VITE_WEATHER_PROVIDER` | `openweathermap` | 可省略，預設就是這個值 |
-   | `WEATHERAPI_COM_KEY` | 你的 WeatherAPI.com 金鑰 | 只有切換到 `weatherapi` 供應商時才需要 |
+   | `WEATHER_API_KEY` | your OpenWeatherMap key | **Do not** add a `VITE_` prefix |
+   | `VITE_WEATHER_PROVIDER` | `openweathermap` | Optional — this is the default |
+   | `WEATHERAPI_COM_KEY` | your WeatherAPI.com key | Only needed when switching to the `weatherapi` provider |
 
-4. 按 **Deploy**。完成後會拿到類似 `https://wearcast-xxxx.vercel.app` 的網址。
-5. 驗證：開啟 `https://<你的網址>/api/weather?op=status`，應回傳
-   `{"providers":{"openweathermap":true,...},"configured":true}`。
-   若 `configured` 是 `false`，代表環境變數沒設好或沒有重新部署（改完環境變數要 Redeploy 一次）。
+4. Press **Deploy**. You will get a URL like `https://wearcast-xxxx.vercel.app`.
+5. Verify: open `https://<your-url>/api/weather?op=status`. It should return
+   `{"providers":{"openweathermap":true,...},"configured":true}`. If `configured` is `false`, the
+   environment variable is either missing or was added after the last deployment.
 
-> ⚠️ 改完環境變數後一定要重新部署，Vercel 不會自動套用到既有的 deployment。
+> ⚠️ Always redeploy after changing environment variables. Vercel does not apply them to existing
+> deployments retroactively.
 
-## 3. （之後才做）掛上自己的網域 `wearcast.<你的網域>`
+## 3. (Later) Attaching your own domain, `wearcast.<your-domain>`
 
-**目前還沒有自己的網域，所以這一節先不做，等買了網域再回來照做。**
+**No domain has been purchased yet, so skip this section for now and come back once you own one.**
 
-前置作業：先在任一註冊商（Cloudflare Registrar、Namecheap、Google Domains 之類）
-買下一個網域，例如 `example.com`。
+Prerequisite: buy a domain from any registrar (Cloudflare Registrar, Namecheap, Porkbun, and so on) —
+for example `example.com`.
 
-建議做法是「**一個專案一個子網域**」，各專案在 Vercel 各自獨立，互不影響：
+The recommended approach is **one subdomain per project**, with each project as its own independent
+Vercel project:
 
-1. 在 Vercel 打開 **wearcast** 這個專案 → **Settings → Domains**。
-2. 輸入 `wearcast.example.com` → **Add**。
-3. Vercel 會顯示要新增的 DNS 記錄。到你的網域註冊商 DNS 設定頁新增：
+1. Open the **wearcast** project in Vercel → **Settings → Domains**.
+2. Enter `wearcast.example.com` → **Add**.
+3. Vercel shows the DNS record to create. Add it in your registrar's DNS panel:
 
    | Type | Name | Value | TTL |
    |---|---|---|---|
    | `CNAME` | `wearcast` | `cname.vercel-dns.com` | Auto / 3600 |
 
-   （若日後要把根網域 `example.com` 也指向某個 Vercel 專案，那個要用 `A` 記錄指向
-   Vercel 提供的 IP，而不是 CNAME——根網域不能用 CNAME。子網域一律用 CNAME 即可。）
-4. 回到 Vercel 的 Domains 頁面等待驗證（通常幾分鐘，DNS 快取最久可能要幾小時）。
-   驗證通過後 Vercel 會自動簽發並續期 Let's Encrypt 的 HTTPS 憑證，不需要手動處理。
-5. 驗證完成後 `https://wearcast.example.com` 即可使用，原本的 `*.vercel.app` 網址仍然有效。
+   (If you later point the apex domain `example.com` at a Vercel project, that one needs an `A`
+   record to Vercel's IP rather than a CNAME — apex domains cannot use CNAME. Subdomains always use
+   CNAME.)
+   
+   If your DNS is hosted on Cloudflare, set the record to **DNS only** (grey cloud), not Proxied.
+   Proxying puts Cloudflare in front of Vercel, which breaks certificate validation and can cause
+   redirect loops.
+4. Return to the Vercel Domains page and wait for verification — usually a few minutes, though DNS
+   caches can take hours. Once verified, Vercel issues and renews a Let's Encrypt HTTPS certificate
+   automatically.
+5. `https://wearcast.example.com` now works, and the original `*.vercel.app` URL keeps working too.
 
-其他專案（GeneLab、CoverCompass…）也一樣，各自建立 Vercel 專案並新增
-`<專案名>.example.com` 的 CNAME 即可，不需要共用同一個 Vercel 專案。
+Other projects (GeneLab, CoverCompass, …) follow the same pattern: their own Vercel project and their
+own `<project>.example.com` CNAME. They do not need to share one Vercel project.
 
-## 4. 部署後檢查清單
+## 4. Post-deployment checklist
 
-- [ ] `https://<網址>/` 可正常開啟，沒有「尚未設定天氣 API Key」橫幅。
-- [ ] 新竹、墨爾本兩張卡片顯示真實溫度。
-- [ ] `https://<網址>/api/weather?op=status` 回傳 `configured: true`。
-- [ ] 在 DevTools 的 Network 中確認前端**只**呼叫自家的 `/api/weather`，
-      沒有任何對 `api.openweathermap.org` 的直接請求。
-- [ ] 在 DevTools 的 Sources 搜尋你的金鑰字串，**必須找不到**（這是這次安全性修正的重點）。
-- [ ] 手機瀏覽器可「加入主畫面」，圖示正常（`public/icons/` 的 192/512 PNG）。
+- [ ] `https://<url>/` loads with no "no weather API key configured" banner.
+- [ ] The Hsinchu and Melbourne cards show real temperatures.
+- [ ] `https://<url>/api/weather?op=status` returns `configured: true`.
+- [ ] In the DevTools Network panel, the client calls **only** your own `/api/weather` — there are no
+      direct requests to `api.openweathermap.org`.
+- [ ] Searching DevTools Sources for your key string finds **nothing**. This is the whole point of
+      the proxy.
+- [ ] A mobile browser can "Add to Home Screen" and the icon renders correctly (the 192/512 PNGs in
+      `public/icons/`).

@@ -1,26 +1,38 @@
 /**
- * City：城市代表資料。
- * 所有層（清單、搜尋、詳細頁）都必須使用這個型別，不允許各自定義相似但不同的城市物件形狀（DRY，見 RULES.md 第 2 節）。
+ * City: the canonical representation of a place.
+ * Every layer (list, search, detail page) uses this type. No layer may define its own near-identical
+ * city shape (DRY, see RULES.md section 2).
  */
 export interface City {
-  /** 穩定唯一識別碼（建議用 "緯度,經度" 或搜尋 API 回傳的 id 組成，避免改名造成 key 改變） */
+  /** Stable unique identifier, derived from the coordinates. See createCity for the precision rule. */
   id: string;
-  /** 中文名稱，例如「新竹」 */
-  nameZh: string;
-  /** 英文名稱，例如「Hsinchu」 */
+  /** Display name, e.g. "Hsinchu" */
   nameEn: string;
-  /** 國家/地區中文名稱，例如「台灣」 */
-  countryZh: string;
-  /** 國家/地區英文名稱，例如「Taiwan」 */
+  /** Country or region display name, e.g. "Taiwan" */
   countryEn: string;
   latitude: number;
   longitude: number;
-  /** 使用者自訂排序值，數字越小越前面 */
+  /** User-defined ordering; lower sorts first */
   sortOrder: number;
 }
 
-/** 建立 City 的工廠函式，統一負責產生 id，避免各處呼叫端各自拼字串（DRY / KISS） */
+/**
+ * How many decimal places of latitude/longitude go into the id.
+ *
+ * Two decimals is roughly 1.1 km. That is deliberately coarse: the same city reached by different
+ * routes does not arrive with identical coordinates. The built-in default for Hsinchu is
+ * 24.8138,120.9675, while the OpenWeatherMap geocoding API answers 24.8066,120.9687 for the same
+ * search - about 800 m apart. At four decimals those produce different ids, so searching for a city
+ * already in the list added a duplicate card instead of being recognised as already present.
+ *
+ * Rounding only affects the id. The full-precision latitude and longitude are stored separately and
+ * are what actually gets sent to the weather API, so accuracy is unaffected.
+ */
+const ID_COORDINATE_PRECISION = 2;
+
+/** Factory for City, so id generation lives in exactly one place (DRY / KISS) */
 export function createCity(params: Omit<City, 'id'>): City {
-  const id = `${params.latitude.toFixed(4)},${params.longitude.toFixed(4)}`;
-  return { id, ...params };
+  const lat = params.latitude.toFixed(ID_COORDINATE_PRECISION);
+  const lon = params.longitude.toFixed(ID_COORDINATE_PRECISION);
+  return { id: `${lat},${lon}`, ...params };
 }

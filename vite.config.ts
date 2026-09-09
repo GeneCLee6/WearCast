@@ -52,17 +52,21 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      // 開發模式也啟用 PWA，方便本機驗證「加入主畫面」等行為
-      devOptions: { enabled: true },
+      // Deliberately OFF in development. With the dev service worker enabled, workbox precaches
+      // index.html and keeps serving the stale copy after you edit it - changing the page title and
+      // seeing the old one persist is the usual symptom, and it wastes a lot of debugging time.
+      // To exercise real PWA behaviour (install prompt, add to home screen, offline), build and run
+      // `npm run preview`, which registers the production service worker.
+      devOptions: { enabled: false },
       // /api/* 是動態資料，不可被 service worker 的 SPA fallback 攔截成 index.html
       workbox: { navigateFallbackDenylist: [/^\/api\//] },
       includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'WearCast 晴衣穿搭天氣',
+        name: 'WearCast - Weather, translated into what to wear',
         short_name: 'WearCast',
-        description: '常用城市天氣預報與穿搭建議',
-        theme_color: '#0288D1',
-        background_color: '#F5F7FA',
+        description: 'Forecasts for your saved cities, and outfit advice generated from the actual conditions.',
+        theme_color: '#0b6fce',
+        background_color: '#eef3fb',
         display: 'standalone',
         start_url: '/',
         icons: [

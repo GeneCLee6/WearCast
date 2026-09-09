@@ -1,7 +1,8 @@
 name: CI
 
-# 每次 push 與對 main 的 PR 都跑一次：安裝 → lint → 型別檢查/建置 → 測試。
-# 不需要任何 API Key：金鑰只在伺服器端（Vercel 環境變數）使用，測試以假資料驗證。
+# Runs on every push and on pull requests targeting main: install -> lint -> typecheck/build -> test.
+# No API key required: keys are only used server-side (Vercel environment variables), and the tests
+# run against fixtures.
 on:
   push:
     branches: ['**']
@@ -19,14 +20,14 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - name: 安裝依賴
+      - name: Install dependencies
         run: npm ci
 
-      - name: Lint（oxlint）
+      - name: Lint (oxlint)
         run: npm run lint
 
-      - name: 型別檢查與建置
+      - name: Type check and build
         run: npm run build
 
-      - name: 單元測試與元件測試（Vitest）
+      - name: Unit and component tests (Vitest)
         run: npm run test
