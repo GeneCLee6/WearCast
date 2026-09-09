@@ -1,11 +1,13 @@
 import type { WeatherForecast } from '../entities/WeatherForecast';
 
 /**
- * WeatherCache：天氣資料快取介面（ISP：只管「資料存不存在、有沒有過期」，不知道資料從哪個 API 來）。
- * 由 Data 層的 LocalStorageWeatherCache 實作。
+ * WeatherCache: the caching abstraction (ISP: only whether data exists and whether it has expired -
+ * never which API produced it).
+ * Implemented in the Data layer by LocalStorageWeatherCache.
  */
 export interface WeatherCache {
-  /** 取得快取資料；不存在則回傳 null。不判斷是否過期，由呼叫端決定如何使用 expiresAt。 */
+  /** Return the cached entry, or null when absent. Expiry is not evaluated here; the caller decides
+      what to do with expiresAt. */
   get(cityId: string): CachedWeather | null;
   set(cityId: string, data: WeatherForecast, expiresAt: number): void;
 }

@@ -15,13 +15,15 @@ interface CityCardProps {
   onSelect: (cityId: string) => void;
   onRemove: (cityId: string) => void;
   canRemove: boolean;
-  /** 寬螢幕版面下，這張卡片是否為目前正在檢視的城市 */
+  /** Whether this card is the city currently being viewed, on wide screens */
   selected?: boolean;
 }
 
 /**
- * CityCard：城市清單頁的卡片，只負責把已經算好的資料畫出來（不含穿搭/天氣判斷邏輯，見 RULES.md 1.1）。
- * 依 DESIGN.md 5：Dark Mode 下一律套用夜間色調，不因天氣狀況混用其他漸層。
+ * CityCard: a card in the saved-city list. It renders already-computed data and contains no weather
+ * or outfit logic of its own (RULES.md 1.1).
+ * Per DESIGN.md 5, dark mode always uses the night palette rather than mixing in condition
+ * gradients.
  */
 export function CityCard({
   city,

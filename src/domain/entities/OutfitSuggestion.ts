@@ -1,8 +1,8 @@
 /**
- * OutfitSuggestion：穿搭建議產生器的輸出型別。
+ * OutfitSuggestion: the output type of the outfit advice generator.
  */
 
-/** 建議項目對應的圖示 key，Presentation 層依此 key 選擇實際圖示元件（見 DESIGN.md 第 4 節） */
+/** The icon key for an advice item. Presentation resolves it to an actual icon (DESIGN.md 4). */
 export type OutfitIconKey =
   | 'jacket'
   | 'heavy-coat'
@@ -19,11 +19,12 @@ export type OutfitIconKey =
 
 export interface OutfitAdviceItem {
   icon: OutfitIconKey;
-  /** 顯示給使用者的建議文字，例如「建議攜帶薄外套」 */
+  /** The advice shown to the user, e.g. "bring a light jacket for the evening" */
   text: string;
   /**
-   * 觸發此建議的規則 id，供除錯與未來擴充追蹤（例如 UI 想顯示「為什麼會有這個建議」）。
-   * 對應 ARCHITECTURE.md 中 OutfitSuggestion 的「觸發原因」欄位。
+   * The id of the rule that produced this item, for debugging and future features - showing "why
+   * am I being told this" in the UI, for example. This is the reason field described for
+   * OutfitSuggestion in ARCHITECTURE.md.
    */
   reasonCode: string;
 }
@@ -31,6 +32,6 @@ export interface OutfitAdviceItem {
 export interface OutfitSuggestion {
   cityId: string;
   items: OutfitAdviceItem[];
-  /** 產生建議所依據的資料時間戳，方便與天氣資料的新鮮度對齊 */
+  /** When the advice was generated, so it can be lined up with the weather data's freshness */
   generatedAt: number;
 }

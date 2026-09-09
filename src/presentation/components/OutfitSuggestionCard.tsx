@@ -19,7 +19,8 @@ interface OutfitSuggestionCardProps {
   loading?: boolean;
 }
 
-/** 圖示名稱 → lucide 元件。集中在此，weatherVisuals.ts 才能維持成不 import React 的純資料模組。 */
+/** Icon name to lucide component. Kept here so weatherVisuals.ts can stay a pure data module with
+    no React import. */
 const LUCIDE_BY_NAME: Record<OutfitLucideIcon, LucideIcon> = {
   shirt: Shirt,
   umbrella: Umbrella,
@@ -33,9 +34,9 @@ const LUCIDE_BY_NAME: Record<OutfitLucideIcon, LucideIcon> = {
 };
 
 /**
- * OutfitSuggestionCard：穿搭建議卡片。只負責把已經算好的 OutfitSuggestion 畫出來，
- * 不在元件裡寫「如果溫度 < 10 就顯示外套」這種判斷邏輯（SRP，見 RULES.md 1.1）。
- * 視覺上與天氣資料明確分隔（DESIGN.md 3.3）。
+ * OutfitSuggestionCard: renders an already-computed OutfitSuggestion. It contains no logic of the
+ * form "if the temperature is below 10, show a coat" (SRP, RULES.md 1.1).
+ * Visually separated from the weather data (DESIGN.md 3.3).
  */
 export function OutfitSuggestionCard({ suggestion, loading }: OutfitSuggestionCardProps) {
   return (

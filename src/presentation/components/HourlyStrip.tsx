@@ -9,11 +9,12 @@ interface HourlyStripProps {
 }
 
 /**
- * 逐時預報橫向列表。純呈現元件。
+ * The horizontally scrolling hourly forecast. A pure presentation component.
  *
- * 資料來源是真實的：OpenWeatherMap 免費 forecast 端點本來就是「每 3 小時一筆」，
- * WeatherAPI.com 免費方案也有逐時資料（見兩個 Adapter 的 buildHourly）。
- * 供應商若沒有逐時資料會回傳空陣列，此時整個區塊不顯示，而不是塞假資料。
+ * The data is genuine: OpenWeatherMap's free forecast endpoint is natively one entry per three
+ * hours, and WeatherAPI.com's free tier carries hourly data too (see buildHourly in both adapters).
+ * A provider without hourly data returns an empty array, and this whole section is then hidden
+ * rather than filled with invented entries.
  */
 export function HourlyStrip({ hourly }: HourlyStripProps) {
   const unit = useTemperatureUnit((s) => s.unit);
