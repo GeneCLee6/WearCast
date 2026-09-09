@@ -3,20 +3,23 @@ import { act, renderHook } from '@testing-library/react';
 import { useDragReorder } from '../../src/presentation/hooks/useDragReorder';
 
 /**
- * 拖曳排序的互動邏輯測試。
- * 真正的指標拖曳難以在 jsdom 中忠實模擬（沒有版面配置，getBoundingClientRect 全是 0），
- * 因此這裡聚焦在可測且對使用者最重要的部分：鍵盤替代操作、邊界情況、外部資料是唯一真實來源。
+ * Tests for the drag-to-reorder interaction.
+ * jsdom has no layout engine, so getBoundingClientRect returns zeroes and a real pointer drag cannot
+ * be reproduced faithfully. The geometry these tests need is therefore stubbed explicitly, and the
+ * focus stays on what matters most: the keyboard path, the edge cases, and the external list
+ * remaining the single source of truth.
  */
 
-/** 鍵盤重排需要 Alt（見 useDragReorder：否則會吃掉方向鍵移動焦點的一般行為） */
+/** Keyboard reordering requires Alt - see useDragReorder, or plain arrows would lose their normal
+    focus behaviour */
 function keyEvent(key: string, altKey = true) {
   return { key, altKey, preventDefault: vi.fn() } as unknown as React.KeyboardEvent<HTMLElement>;
 }
 
 /**
- * 建立一個有「版面位置」的假 DOM 節點。
- * jsdom 沒有排版引擎，offsetTop / getBoundingClientRect 預設全為 0，
- * 因此手動賦值來模擬「每張卡片高 100px、由 offsetParent 往下排列」。
+ * Build a fake DOM node that has a layout position.
+ * jsdom leaves offsetTop and getBoundingClientRect at zero, so these are assigned by hand to model
+ * cards 100px tall stacked below their offsetParent.
  */
 function makeItem(top: number, height = 100): HTMLElement {
   const element = document.createElement('div');
@@ -29,8 +32,8 @@ function makeItem(top: number, height = 100): HTMLElement {
 }
 
 /**
- * 假的指標事件。監聽器掛在 window 上（不使用 pointer capture），
- * 因此測試用 window.dispatchEvent 就能忠實模擬移動與放開。
+ * Fake pointer events. The hook listens on window and uses no pointer capture, so dispatching on
+ * window reproduces movement and release faithfully.
  */
 function pointerDownEvent(clientY: number, pointerType: 'mouse' | 'touch' = 'mouse') {
   return {
@@ -51,13 +54,13 @@ function firePointer(type: 'pointermove' | 'pointerup', clientY: number) {
 }
 
 describe('useDragReorder', () => {
-  it('沒有拖曳時，顯示順序就是外部傳入的順序', () => {
+  it('renders the incoming order when nothing is being dragged', () => {
     const { result } = renderHook(() => useDragReorder(['a', 'b', 'c'], vi.fn()));
     expect(result.current.orderedIds).toEqual(['a', 'b', 'c']);
     expect(result.current.draggingId).toBeNull();
   });
 
-  it('按 ↓ 會提交「往後移一位」的新順序', () => {
+  it('Alt+Down commits the order moved one position later', () => {
     const onCommit = vi.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b', 'c'], onCommit));
 
@@ -66,7 +69,7 @@ describe('useDragReorder', () => {
     expect(onCommit).toHaveBeenCalledWith(['b', 'a', 'c']);
   });
 
-  it('按 ↑ 會提交「往前移一位」的新順序', () => {
+  it('Alt+Up commits the order moved one position earlier', () => {
     const onCommit = vi.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b', 'c'], onCommit));
 
@@ -75,7 +78,7 @@ describe('useDragReorder', () => {
     expect(onCommit).toHaveBeenCalledWith(['a', 'c', 'b']);
   });
 
-  it('已在最前/最後時再按方向鍵不會提交任何變更', () => {
+  it('pressing past either end commits nothing', () => {
     const onCommit = vi.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b'], onCommit));
 
@@ -85,7 +88,7 @@ describe('useDragReorder', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
-  it('忽略方向鍵以外的按鍵，以及不在清單中的 id', () => {
+  it('ignores keys other than the arrows, and ids not in the list', () => {
     const onCommit = vi.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b'], onCommit));
 
@@ -95,9 +98,9 @@ describe('useDragReorder', () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
-  it('拖曳時被拿起的卡片會跟著指標移動（--drag-y 等於指標位移）', () => {
-    // 迴歸測試：早期版本只做換位，卡片留在原格子不動，
-    // 使用者要的是「抓起來跟著游標走」的手感。
+  it('the picked-up card follows the pointer (--drag-y equals the pointer offset)', () => {
+    // Regression test: an earlier version only swapped positions, leaving the card sitting in its
+    // original slot. The intended feel is picking the card up and carrying it.
     const items = { a: makeItem(0), b: makeItem(100), c: makeItem(200) };
     const { result } = renderHook(() => useDragReorder(['a', 'b', 'c'], vi.fn()));
 
@@ -105,14 +108,14 @@ describe('useDragReorder', () => {
       for (const [id, element] of Object.entries(items)) result.current.registerItem(id, element);
     });
 
-    // 在卡片 a 的正中間（y=50）按下，再移動超過門檻以啟動拖曳
+    // Press in the middle of card a (y=50), then move past the threshold to start the drag
     act(() => result.current.onCardPointerDown('a', pointerDownEvent(50)));
     act(() => firePointer('pointermove', 80));
 
-    // 卡片要精確跟在指標下方
+    // The card must track the pointer exactly
     expect(items.a.style.getPropertyValue('--drag-y')).toBe('30px');
 
-    // 再往下到 170：已進入卡片 b 的格子，順序要換，且卡片仍跟著指標
+    // Continuing to 170 enters card b's slot: the order changes and the card still tracks the pointer
     act(() => firePointer('pointermove', 170));
     expect(items.a.style.getPropertyValue('--drag-y')).toBe('120px');
     expect(result.current.orderedIds).toEqual(['b', 'a', 'c']);
@@ -120,8 +123,8 @@ describe('useDragReorder', () => {
     act(() => firePointer('pointerup', 170));
   });
 
-  it('只是輕點（沒有移動也沒有長按）不算拖曳，不會改變順序', () => {
-    // 這是「點卡片看詳細、按住才拖曳」的關鍵：一次乾淨的點擊必須完全不動到排序
+  it('a plain tap - no movement, no long press - is not a drag and does not reorder', () => {
+    // This is what makes "tap to open, hold to drag" work: a clean tap must not touch the order
     const items = { a: makeItem(0), b: makeItem(100) };
     const onCommit = vi.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b'], onCommit));
@@ -138,7 +141,7 @@ describe('useDragReorder', () => {
     expect(items.a.style.getPropertyValue('--drag-y')).toBe('');
   });
 
-  it('拖曳期間關閉 transition，卡片才不會延遲追不上游標', () => {
+  it('disables the transition during a drag, so the card does not lag behind the pointer', () => {
     const items = { a: makeItem(0), b: makeItem(100) };
     const { result } = renderHook(() => useDragReorder(['a', 'b'], vi.fn()));
 
@@ -152,7 +155,7 @@ describe('useDragReorder', () => {
     act(() => firePointer('pointerup', 80));
   });
 
-  it('外部清單變動（新增/刪除城市）時立即反映，不會被本地狀態覆蓋', () => {
+  it('reflects external list changes immediately, without local state overriding them', () => {
     const { result, rerender } = renderHook(({ ids }) => useDragReorder(ids, vi.fn()), {
       initialProps: { ids: ['a', 'b'] },
     });
@@ -164,7 +167,7 @@ describe('useDragReorder', () => {
     expect(result.current.orderedIds).toEqual(['c']);
   });
 
-  it('每次 render 傳入新的陣列實例不會造成無限重繪', () => {
+  it('a fresh array instance on every render does not cause an infinite loop', () => {
     let renderCount = 0;
     const { rerender } = renderHook(() => {
       renderCount += 1;

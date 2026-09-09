@@ -19,18 +19,19 @@ const days: DailyForecast[] = [
     minTemperatureC: 22.1,
     condition: 'heavy-rain',
     conditionText: 'Heavy rain',
-    // 供應商沒有降雨機率時應為 undefined，UI 需優雅略過而非顯示 undefined%
+    // A provider without a precipitation probability yields undefined, which the UI must skip
+    // gracefully rather than rendering "undefined%"
     precipitationProbability: undefined,
   },
 ];
 
 describe('ForecastList', () => {
-  it('沒有預報資料時顯示空狀態', () => {
+  it('shows the empty state when there is no forecast', () => {
     render(<ForecastList daily={[]} />);
     expect(screen.getByText(strings.forecast.empty)).toBeInTheDocument();
   });
 
-  it('渲染每日日期與最高/最低溫（英文日期格式）', () => {
+  it('renders each day date with its high and low', () => {
     const { container } = render(<ForecastList daily={days} />);
 
     expect(screen.getByText('8 Sep')).toBeInTheDocument();
@@ -42,7 +43,7 @@ describe('ForecastList', () => {
     expect(maxes).toEqual(['31°C', '27°C']);
   });
 
-  it('每一列都有溫度範圍條，且刻度相對於整週（列與列之間可比較）', () => {
+  it('gives every row a range bar scaled to the whole week, so rows are comparable', () => {
     const { container } = render(<ForecastList daily={days} />);
 
     const rows = container.querySelectorAll('.forecast__row');
@@ -51,16 +52,16 @@ describe('ForecastList', () => {
     const bars = container.querySelectorAll('.forecast__bar');
     expect(bars).toHaveLength(2);
 
-    // 整週最低 22.1、最高 31.4。第二列的最低溫就是整週最低，因此起點應貼齊 0%
+    // The week runs 22.1 to 31.4. The second row's low is the week's low, so its bar starts at 0%
     expect((bars[1] as HTMLElement).style.marginInlineStart).toBe('0%');
-    // 第一列最低溫較高，起點必須往右偏移
+    // The first row's low is higher, so its bar must be offset to the right
     expect(parseFloat((bars[0] as HTMLElement).style.marginInlineStart)).toBeGreaterThan(0);
 
-    // 範圍條要有無障礙標籤，螢幕閱讀器才讀得到溫度區間
+    // The bar needs an accessible label, or a screen reader cannot read the range
     expect(screen.getByRole('img', { name: '25°C to 31°C' })).toBeInTheDocument();
   });
 
-  it('只在有降雨機率時顯示降雨欄位（undefined 不可顯示成 undefined%）', () => {
+  it('shows the precipitation field only when there is a value (never "undefined%")', () => {
     render(<ForecastList daily={days} />);
 
     expect(screen.getByText('10%')).toBeInTheDocument();

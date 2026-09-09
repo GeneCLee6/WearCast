@@ -14,7 +14,7 @@ function makeForecast(overrides: Partial<WeatherForecast> = {}): WeatherForecast
       observedAt: Date.now(),
       temperatureC: 22,
       condition: 'clear-day',
-      conditionText: '晴朗',
+      conditionText: 'Clear',
       isDaytime: true,
     },
     daily: [],
@@ -35,7 +35,7 @@ function createFakeCache(initial: CachedWeather | null = null): WeatherCache {
 }
 
 describe('GetForecastForCity', () => {
-  it('快取有效時直接回傳快取資料，不呼叫 API', async () => {
+  it('returns cached data without calling the API while the cache is valid', async () => {
     const cachedForecast = makeForecast({ isStale: false });
     const cache = createFakeCache({ data: cachedForecast, expiresAt: Date.now() + 60_000 });
     const apiClient: WeatherApiClient = { getCurrentAndForecast: vi.fn() };
@@ -48,7 +48,7 @@ describe('GetForecastForCity', () => {
     expect(apiClient.getCurrentAndForecast).not.toHaveBeenCalled();
   });
 
-  it('快取過期時呼叫 API 並寫入新快取', async () => {
+  it('calls the API and writes a fresh cache entry once the cache expires', async () => {
     const staleCached = makeForecast();
     const cache = createFakeCache({ data: staleCached, expiresAt: Date.now() - 1000 });
     const freshForecast = makeForecast({ current: { ...staleCached.current, temperatureC: 30 } });
@@ -64,30 +64,30 @@ describe('GetForecastForCity', () => {
     expect(apiClient.getCurrentAndForecast).toHaveBeenCalledTimes(1);
   });
 
-  it('API 失敗但有快取時，回傳快取資料並標記 isStale 與錯誤訊息', async () => {
+  it('falls back to cached data flagged isStale, with the error message, when the API fails', async () => {
     const cachedForecast = makeForecast();
     const cache = createFakeCache({ data: cachedForecast, expiresAt: Date.now() - 1000 });
     const apiClient: WeatherApiClient = {
-      getCurrentAndForecast: vi.fn().mockRejectedValue(new Error('已達 API 查詢上限')),
+      getCurrentAndForecast: vi.fn().mockRejectedValue(new Error('API rate limit reached')),
     };
 
     const getForecastForCity = createGetForecastForCity({ apiClient, cache });
     const result = await getForecastForCity(city);
 
     expect(result.forecast?.isStale).toBe(true);
-    expect(result.error).toBe('已達 API 查詢上限');
+    expect(result.error).toBe('API rate limit reached');
   });
 
-  it('API 失敗且完全無快取時，回傳 null forecast 與明確錯誤訊息', async () => {
+  it('returns a null forecast and an explicit error when the API fails with no cache at all', async () => {
     const cache = createFakeCache(null);
     const apiClient: WeatherApiClient = {
-      getCurrentAndForecast: vi.fn().mockRejectedValue(new Error('尚未設定天氣 API Key')),
+      getCurrentAndForecast: vi.fn().mockRejectedValue(new Error('No weather API key configured')),
     };
 
     const getForecastForCity = createGetForecastForCity({ apiClient, cache });
     const result = await getForecastForCity(city);
 
     expect(result.forecast).toBeNull();
-    expect(result.error).toBe('尚未設定天氣 API Key');
+    expect(result.error).toBe('No weather API key configured');
   });
 });

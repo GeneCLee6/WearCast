@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useTheme } from '../../src/presentation/hooks/useTheme';
 import { STORAGE_KEYS } from '../../src/shared/constants';
 
-/** 讓 jsdom 的 matchMedia 可控，模擬系統偏好切換（DESIGN.md 第 5 節） */
+/** A controllable matchMedia for jsdom, so the system preference can be simulated (DESIGN.md 5) */
 function mockPrefersDark(matches: boolean) {
   vi.stubGlobal(
     'matchMedia',
@@ -26,7 +26,7 @@ describe('useTheme', () => {
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('預設跟隨系統設定', () => {
+  it('follows the system setting by default', () => {
     mockPrefersDark(true);
     const { result } = renderHook(() => useTheme());
 
@@ -35,7 +35,7 @@ describe('useTheme', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('手動切換會覆寫系統設定並寫入 data-theme', () => {
+  it('a manual choice overrides the system setting and writes data-theme', () => {
     mockPrefersDark(true);
     const { result } = renderHook(() => useTheme());
 
@@ -45,7 +45,7 @@ describe('useTheme', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
   });
 
-  it('偏好設定持久化於 localStorage，重新掛載後仍保留', () => {
+  it('persists the preference to localStorage and restores it on remount', () => {
     mockPrefersDark(false);
     const first = renderHook(() => useTheme());
     act(() => first.result.current.setThemePreference('dark'));
