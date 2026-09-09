@@ -36,18 +36,34 @@ export function isCacheValid(expiresAt: number, now: number = Date.now()): boole
   return now < expiresAt;
 }
 
+/**
+ * Split a timestamp into hours and minutes as they appear in a given UTC offset.
+ *
+ * The trick is to shift the instant by the offset and then read UTC fields: reading local fields
+ * would apply the viewer's timezone a second time. With no offset supplied, the viewer's own
+ * timezone is the honest fallback.
+ */
+function clockParts(timestampMs: number, utcOffsetSeconds?: number): { hours: number; minutes: number } {
+  if (utcOffsetSeconds === undefined) {
+    const local = new Date(timestampMs);
+    return { hours: local.getHours(), minutes: local.getMinutes() };
+  }
+  const shifted = new Date(timestampMs + utcOffsetSeconds * 1000);
+  return { hours: shifted.getUTCHours(), minutes: shifted.getUTCMinutes() };
+}
+
 /** The label for an hourly entry, e.g. "15:00", or "Now" for the current slot */
-export function formatHour(timestampMs: number, now: number = Date.now()): string {
-  const date = new Date(timestampMs);
+export function formatHour(timestampMs: number, now: number = Date.now(), utcOffsetSeconds?: number): string {
   const isCurrentHour = Math.abs(timestampMs - now) < 30 * 60 * 1000;
   if (isCurrentHour) return 'Now';
-  return `${String(date.getHours()).padStart(2, '0')}:00`;
+  const { hours } = clockParts(timestampMs, utcOffsetSeconds);
+  return `${String(hours).padStart(2, '0')}:00`;
 }
 
 /** A clock time, such as "06:31" for sunrise and sunset */
-export function formatClockTime(timestampMs: number): string {
-  const date = new Date(timestampMs);
-  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+export function formatClockTime(timestampMs: number, utcOffsetSeconds?: number): string {
+  const { hours, minutes } = clockParts(timestampMs, utcOffsetSeconds);
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
 }
 
 /** How long ago something happened, for notices like "Updated 3 min ago" */

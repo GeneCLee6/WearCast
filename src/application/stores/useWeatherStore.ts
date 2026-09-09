@@ -4,6 +4,7 @@ import type { WeatherForecast } from '../../domain/entities/WeatherForecast';
 import type { OutfitSuggestion } from '../../domain/entities/OutfitSuggestion';
 import { createGetForecastForCity } from '../../domain/usecases/GetForecastForCity';
 import { generateOutfitSuggestion } from '../../domain/usecases/GenerateOutfitSuggestion';
+import { createOpenMeteoAdapter } from '../../data/adapters/OpenMeteoAdapter';
 import { createOpenWeatherMapAdapter } from '../../data/adapters/OpenWeatherMapAdapter';
 import { createWeatherApiComAdapter } from '../../data/adapters/WeatherApiComAdapter';
 import { createMockWeatherApiClient } from '../../data/adapters/MockWeatherApiClient';
@@ -37,8 +38,10 @@ function resolveWeatherApiClient() {
     case 'weatherapi':
       return createWeatherApiComAdapter();
     case 'openweathermap':
-    default:
       return createOpenWeatherMapAdapter();
+    case 'openmeteo':
+    default:
+      return createOpenMeteoAdapter();
   }
 }
 

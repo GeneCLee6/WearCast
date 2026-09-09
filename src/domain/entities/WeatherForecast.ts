@@ -74,6 +74,17 @@ export interface DailyForecast {
 
 export interface WeatherForecast {
   cityId: string;
+  /**
+   * Seconds to add to UTC to get the city's local time.
+   *
+   * Without this, clock times are rendered in the *viewer's* timezone, so a user in Taipei sees
+   * Melbourne's 06:30 sunrise displayed as 04:30. For an app whose entire purpose is watching two
+   * cities in different timezones at once, that is a correctness bug rather than a nicety.
+   *
+   * Undefined when the provider does not report an offset, in which case the UI falls back to the
+   * viewer's timezone - the same "missing is missing" rule the rest of this type follows.
+   */
+  utcOffsetSeconds?: number;
   current: CurrentWeather;
   /** Multi-day forecast including today, sorted by date ascending */
   daily: DailyForecast[];

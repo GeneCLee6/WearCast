@@ -39,11 +39,23 @@ export interface ProxyRequestParams {
 }
 
 interface ProviderDefinition {
-  /** Name of the server-side environment variable holding this provider's key */
-  envKey: keyof WeatherProxyEnv & string;
-  /** Only this host may be proxied to, so the endpoint cannot be used as an SSRF relay */
-  allowedHost: string;
-  buildUrl(operation: ProxyOperation, params: ProxyRequestParams, apiKey: string): string;
+  /**
+   * Server-side environment variable holding this provider's key.
+   * Omitted for providers that need no key at all - Open-Meteo, for instance. A provider without
+   * this field is always considered configured.
+   */
+  envKey?: keyof WeatherProxyEnv & string;
+  /**
+   * Only these hosts may be proxied to, so the endpoint cannot be used as an SSRF relay.
+   * A list rather than a single value because a provider may split operations across hosts.
+   */
+  allowedHosts: string[];
+  /**
+   * Build the upstream URL, or return null when this provider does not support the operation.
+   * Returning null is honest: Open-Meteo has no reverse geocoding endpoint, and inventing one or
+   * silently falling back to a different vendor would both be worse than saying so.
+   */
+  buildUrl(operation: ProxyOperation, params: ProxyRequestParams, apiKey: string): string | null;
 }
 
 /**
@@ -53,7 +65,7 @@ interface ProviderDefinition {
 export const PROVIDERS: Record<string, ProviderDefinition> = {
   openweathermap: {
     envKey: 'WEATHER_API_KEY',
-    allowedHost: 'api.openweathermap.org',
+    allowedHosts: ['api.openweathermap.org'],
     buildUrl(operation, params, apiKey) {
       const base = 'https://api.openweathermap.org';
       switch (operation) {
@@ -70,7 +82,7 @@ export const PROVIDERS: Record<string, ProviderDefinition> = {
   },
   weatherapi: {
     envKey: 'WEATHERAPI_COM_KEY',
-    allowedHost: 'api.weatherapi.com',
+    allowedHosts: ['api.weatherapi.com'],
     buildUrl(operation, params, apiKey) {
       const base = 'https://api.weatherapi.com/v1';
       const coords = `${params.latitude},${params.longitude}`;
@@ -86,6 +98,50 @@ export const PROVIDERS: Record<string, ProviderDefinition> = {
       }
     },
   },
+
+  /**
+   * Open-Meteo needs no API key at all, which is why this entry has no envKey.
+   *
+   * It is the default provider because it fixes three concrete limitations of the OpenWeatherMap
+   * free tier at once: hourly resolution instead of one entry per three hours, up to 16 forecast
+   * days instead of five, and a real UV index - without which three of the outfit rules could never
+   * fire against live data.
+   *
+   * It does not offer reverse geocoding, so buildUrl returns null for that operation. Geocoding is
+   * deliberately not part of WeatherApiClient (ISP, see RULES.md 1.4), so city search and reverse
+   * lookup continue to run through OpenWeatherMap independently of which provider serves weather.
+   */
+  openmeteo: {
+    allowedHosts: ['api.open-meteo.com', 'geocoding-api.open-meteo.com'],
+    buildUrl(operation, params) {
+      switch (operation) {
+        case 'current':
+        case 'forecast': {
+          // One request answers both operations: Open-Meteo returns current conditions, hourly and
+          // daily blocks together. wind_speed_unit=ms matches the Domain's units, so the adapter
+          // does not have to convert. timezone=auto makes the daily buckets align with the city's
+          // local days rather than UTC.
+          const fields = [
+            'current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,surface_pressure',
+            'hourly=temperature_2m,precipitation_probability,weather_code,is_day,uv_index',
+            'daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset,wind_speed_10m_max,relative_humidity_2m_mean',
+          ].join('&');
+          return (
+            `https://api.open-meteo.com/v1/forecast?latitude=${params.latitude}&longitude=${params.longitude}` +
+            `&${fields}&timezone=auto&wind_speed_unit=ms&forecast_days=${params.days}`
+          );
+        }
+        case 'geocode':
+          return (
+            'https://geocoding-api.open-meteo.com/v1/search' +
+            `?name=${encodeURIComponent(params.query)}&count=${params.limit}&language=en&format=json`
+          );
+        case 'reverse':
+          // Open-Meteo has no reverse geocoding endpoint.
+          return null;
+      }
+    },
+  },
 };
 
 export const NOT_CONFIGURED_MESSAGE =
@@ -94,6 +150,8 @@ export const NOT_CONFIGURED_MESSAGE =
 function isConfigured(env: WeatherProxyEnv, providerId: string): boolean {
   const provider = PROVIDERS[providerId];
   if (!provider) return false;
+  // A provider that needs no key is always ready
+  if (!provider.envKey) return true;
   return (env[provider.envKey] ?? '').trim().length > 0;
 }
 
@@ -150,8 +208,9 @@ export async function handleWeatherProxy(
     return jsonError(400, 'unknown_provider', `Unsupported weather provider: ${providerId}`);
   }
 
-  const apiKey = (env[provider.envKey] ?? '').trim();
-  if (!apiKey) {
+  // Providers without an envKey need no credential; the rest must have one before we call upstream
+  const apiKey = provider.envKey ? (env[provider.envKey] ?? '').trim() : '';
+  if (provider.envKey && !apiKey) {
     return jsonError(503, 'not_configured', NOT_CONFIGURED_MESSAGE);
   }
 
@@ -182,7 +241,14 @@ export async function handleWeatherProxy(
   };
 
   const upstreamUrl = provider.buildUrl(operation, params, apiKey);
-  if (new URL(upstreamUrl).host !== provider.allowedHost) {
+  if (upstreamUrl === null) {
+    return jsonError(
+      400,
+      'unsupported_operation',
+      `The ${providerId} provider does not support the "${operation}" operation`,
+    );
+  }
+  if (!provider.allowedHosts.includes(new URL(upstreamUrl).host)) {
     // Should be unreachable, but this guard stops a future change turning the proxy into an open relay
     return jsonError(500, 'invalid_upstream', 'The proxy target is not on the allow list');
   }
