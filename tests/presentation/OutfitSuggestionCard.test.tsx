@@ -7,24 +7,25 @@ import { DEFAULT_FAVORITE_CITIES } from '../../src/shared/constants';
 import { strings } from '../../src/presentation/strings';
 
 /**
- * OutfitSuggestionCard 的元件測試：驗證「Domain 算出來的建議」能正確被畫出來。
- * 元件本身不含任何判斷邏輯（SRP），因此測試重點在渲染而非規則正確性（規則正確性由 tests/domain/ 覆蓋）。
+ * Component tests for OutfitSuggestionCard: that advice computed in the Domain renders correctly.
+ * The component holds no logic of its own (SRP), so these cover rendering rather than rule
+ * correctness - the rules themselves are covered under tests/domain/.
  */
 describe('OutfitSuggestionCard', () => {
-  it('載入中時顯示 skeleton 佔位，不顯示建議清單也不顯示空狀態', () => {
+  it('shows skeletons while loading, with neither the advice list nor the empty state', () => {
     const { container } = render(<OutfitSuggestionCard suggestion={null} loading />);
 
     expect(container.querySelectorAll('.outfit__item--skeleton').length).toBeGreaterThan(0);
-    // 載入中不可誤顯示「沒有建議」的空狀態，否則畫面會閃一下錯誤訊息
+    // Loading must not render the "no advice" empty state, or the card flashes a false message
     expect(screen.queryByText(strings.outfit.empty)).not.toBeInTheDocument();
   });
 
-  it('沒有建議資料時顯示空狀態，而非空白或崩潰', () => {
+  it('shows the empty state when there is no advice, rather than blank or a crash', () => {
     render(<OutfitSuggestionCard suggestion={null} />);
     expect(screen.getByText(strings.outfit.empty)).toBeInTheDocument();
   });
 
-  it('把 Domain 產生的每一條建議都渲染出來', async () => {
+  it('renders every item the Domain produced', async () => {
     const forecast = await createMockWeatherApiClient(() => 0).getCurrentAndForecast(DEFAULT_FAVORITE_CITIES[0], 3);
     const suggestion = generateOutfitSuggestion(forecast);
 

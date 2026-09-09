@@ -10,8 +10,8 @@ import { DEFAULT_FAVORITE_CITIES } from '../../src/shared/constants';
 import { strings } from '../../src/presentation/strings';
 
 /**
- * CityListPage 的元件測試：驗證 Presentation 層確實只從 Application 層的 store 取資料，
- * 並且核心賣點「預設城市新竹 + 墨爾本」會出現在畫面上（見 CLAUDE.md 核心賣點）。
+ * Component tests for CityListPage: that Presentation reads only from Application-layer stores, and
+ * that the default cities Hsinchu and Melbourne actually reach the screen (a core rule in CLAUDE.md).
  */
 async function seedSuccessEntries(): Promise<Record<string, WeatherEntry>> {
   const client = createMockWeatherApiClient(() => 0);
@@ -28,7 +28,8 @@ async function seedSuccessEntries(): Promise<Record<string, WeatherEntry>> {
   return entries;
 }
 
-// store 是模組單例，測試中會替換 fetchWeather，因此先留一份原始實作以便每個案例還原
+// The store is a module singleton and these tests replace fetchWeather, so the original is kept
+// here and restored for each case
 const realFetchWeather = useWeatherStore.getState().fetchWeather;
 
 describe('CityListPage', () => {
@@ -37,7 +38,7 @@ describe('CityListPage', () => {
     useWeatherStore.setState({ entries: {}, fetchWeather: realFetchWeather });
   });
 
-  it('渲染預設常用城市（Hsinchu、Melbourne），且順序與 store 一致', async () => {
+  it('renders the default cities (Hsinchu, Melbourne) in the store order', async () => {
     useWeatherStore.setState({ entries: await seedSuccessEntries() });
 
     render(<CityListPage effectiveTheme="light" onSelectCity={() => {}} />);
@@ -46,7 +47,7 @@ describe('CityListPage', () => {
     expect(cardNames).toEqual(['Hsinchu', 'Melbourne']);
   });
 
-  it('點擊城市卡片會把該城市 id 交給 onSelectCity', async () => {
+  it('passes the city id to onSelectCity when a card is tapped', async () => {
     useWeatherStore.setState({ entries: await seedSuccessEntries() });
     const selected: string[] = [];
 
@@ -58,7 +59,7 @@ describe('CityListPage', () => {
     expect(selected).toEqual([DEFAULT_FAVORITE_CITIES[1].id]);
   });
 
-  it('對每個尚未載入（idle）的城市各觸發一次天氣載入', async () => {
+  it('triggers exactly one fetch per city that is still idle', async () => {
     const fetchWeather = vi.fn(async () => {});
     useWeatherStore.setState({ fetchWeather });
 
@@ -72,7 +73,7 @@ describe('CityListPage', () => {
     );
   });
 
-  it('載入失敗時每張卡片顯示明確錯誤訊息，而不是白畫面', async () => {
+  it('shows an explicit error on every card when loading fails, never a blank one', async () => {
     useWeatherStore.setState({
       fetchWeather: async () => {},
       entries: Object.fromEntries(
