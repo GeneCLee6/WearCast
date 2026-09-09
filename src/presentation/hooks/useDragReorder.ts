@@ -1,74 +1,81 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
- * useDragReorder：清單拖曳排序的互動邏輯（Presentation 層的 UI 關注點）。
+ * useDragReorder: the drag-to-reorder interaction for the city list (a Presentation concern).
  *
- * 互動模型（沒有拖曳把手，整張卡片就是操作對象）：
- *   - 輕點卡片 → 開啟該城市的詳細頁。
- *   - 按住卡片不放（或按住後拖動）→ 進入拖曳，卡片跟著指標走、其他卡片讓位、放開落定。
- * 這是最直觀的做法：使用者不需要先瞄準一個小小的把手圖示。
+ * Interaction model - there is no drag handle; the whole card is the target:
+ *   - Tap a card -> open that city's detail view.
+ *   - Press and hold, or press and drag -> the card follows the pointer, the others move aside, and
+ *     it settles into place on release.
+ * This is the most direct model: nothing to aim at, no small handle icon to find first.
  *
- * 為什麼自己寫而不裝 dnd 套件（KISS，見 RULES.md 第 3 節）：
- * 需求只有「單一垂直清單、最多十幾筆」，用 Pointer Events + FLIP 就能完成，
- * 不值得為此引入 dnd-kit / react-beautiful-dnd 這類數十 KB 的相依套件。
+ * Why this is hand-written instead of pulling in a dnd library (KISS, RULES.md 3):
+ * the requirement is one vertical list of at most a dozen items. Pointer Events plus FLIP covers it,
+ * which does not justify tens of kilobytes of dnd-kit or react-beautiful-dnd.
  *
- * ---- 三個容易踩雷、必須這樣寫的地方 ----
+ * ---- Three things that have to be done this way ----
  *
- * 1) 不使用 setPointerCapture，監聽器一律掛在 window。
- *    先前版本把 capture 設在把手元素上，但 React 換位時會搬動該 DOM 節點，
- *    瀏覽器因此送出 lostpointercapture，拖曳會在拖到一半時自己結束（卡片「自己掉下去」）。
- *    掛在 window 上就完全不受 DOM 重排影響。
+ * 1) No setPointerCapture. Every listener goes on window.
+ *    An earlier version captured on the handle element, but React moves that DOM node when the order
+ *    changes, so the browser fired lostpointercapture and the drag ended by itself mid-gesture - the
+ *    card appeared to drop on its own. Listening on window is immune to DOM reordering.
  *
- * 2) 點擊與拖曳的區分。
- *    按下後先進入「待定」狀態；滑鼠移動超過門檻、或按住超過長按時間，才真正進入拖曳。
- *    在此之前放開＝一次單純的點擊，交給卡片自己的 onClick 開詳細頁。
- *    真的拖過之後要吃掉隨後的 click，否則放開手的瞬間會誤觸開啟詳細頁。
+ * 2) Telling a click apart from a drag.
+ *    Pointer-down enters a pending state. Only a movement past the threshold, or a press held past the
+ *    long-press delay, starts an actual drag. Releasing before that is an ordinary click, left to the
+ *    card's own onClick to open the detail view.
+ *    After a real drag the following click must be swallowed, or letting go opens the detail view by
+ *    accident.
  *
- * 3) 觸控不可以用 touch-action: none。
- *    那會讓整個清單在手機上無法用手指滑動捲頁。因此觸控只允許「長按」啟動拖曳：
- *    長按前先移動視為捲動意圖，直接取消待定；長按成立之後才以非被動的 touchmove
- *    preventDefault 攔下捲動（此時使用者手指沒動過，捲動尚未開始，攔得住）。
+ * 3) Touch must not use touch-action: none.
+ *    That would stop a finger scrolling the list at all on a phone. So on touch only a long press
+ *    starts a drag: moving before the press completes is read as scroll intent and cancels the
+ *    pending drag. Once the press completes, a non-passive touchmove listener preventDefaults the
+ *    scroll - which works precisely because the finger has not moved yet, so scrolling has not begun.
  *
- * 動態回饋（DESIGN.md 第 7 節）：
- *   拿起＝放大、加深陰影、微傾；跟隨＝把指標位移寫進 CSS 變數 --drag-y；
- *   讓位＝其他卡片用 FLIP 滑到新位置；放下＝位移歸零滑回定位後短暫高亮。
- *   全部包在 prefers-reduced-motion 判斷內。
+ * Motion feedback (DESIGN.md 7):
+ *   pick up = scale, deepen the shadow, tilt slightly; follow = write the pointer offset into the
+ *   --drag-y custom property; make way = the other cards FLIP into their new positions; drop = the
+ *   offset returns to zero and the card glides home, then briefly highlights.
+ *   All of it is gated behind prefers-reduced-motion.
  *
- * 落點判斷用「拖曳開始時量好的格子座標」而不是即時 getBoundingClientRect：
- * 其他卡片在 FLIP 動畫進行中，即時量到的是動畫中間值，會造成落點反覆橫跳。
+ * Drop targeting uses slot geometry measured once at drag start, not live getBoundingClientRect:
+ * while the other cards are mid-FLIP, a live measurement returns an in-between value, which makes
+ * the drop target oscillate.
  *
- * 狀態設計：唯一的真實來源是呼叫端傳進來的 `ids`（最終來自 Domain 的 ManageFavoriteCities）。
- * 只有「拖曳進行中」才會有一份暫時的本地順序（dragOrder），放手後即清空並交回呼叫端提交。
+ * State design: the single source of truth is the `ids` prop, which ultimately comes from the Domain
+ * use case ManageFavoriteCities. A local order (dragOrder) exists only while a drag is in progress,
+ * and is cleared on release so the caller commits the result.
  */
 
 const FLIP_DURATION_MS = 260;
 const SETTLE_DURATION_MS = 260;
 const LANDED_HIGHLIGHT_MS = 520;
-/** 按住多久算「長按」，觸控唯一的啟動方式 */
+/** How long a press must be held to count as a long press - the only way touch starts a drag */
 const LONG_PRESS_MS = 220;
-/** 滑鼠移動超過幾 px 就視為要拖曳（避免手抖把點擊變成拖曳） */
+/** How far the mouse must move to mean a drag, so a shaky hand does not turn a click into one */
 const ACTIVATE_DISTANCE_PX = 6;
-/** 拖曳結束後多久內的 click 要吃掉 */
+/** Clicks arriving within this window after a drag are swallowed */
 const CLICK_SUPPRESS_MS = 320;
 
 export interface DragReorderApi {
-  /** 目前畫面上要呈現的順序（拖曳過程中會即時變動） */
+  /** The order to render right now; it changes live during a drag */
   orderedIds: string[];
-  /** 正在被拖曳的項目 id，供樣式使用 */
+  /** The id currently being dragged, for styling */
   draggingId: string | null;
-  /** 剛放下的項目 id，用來播放短暫的落地高亮 */
+  /** The id just dropped, used to play the brief landing highlight */
   landedId: string | null;
-  /** 綁在整張卡片外層的 onPointerDown */
+  /** Bind to the card wrapper's onPointerDown */
   onCardPointerDown: (id: string, event: React.PointerEvent<HTMLElement>) => void;
-  /** 綁在卡片外層的 onClickCapture：把拖曳後的誤觸點擊吃掉 */
+  /** Bind to the card wrapper's onClickCapture: swallows the stray click after a drag */
   onCardClickCapture: (event: React.MouseEvent<HTMLElement>) => void;
-  /** 鍵盤替代操作：Alt + ↑/↓ 移動，提供不能拖曳時的替代方式 */
+  /** Keyboard alternative: Alt + up/down, for anyone who cannot drag */
   onCardKeyDown: (id: string, event: React.KeyboardEvent<HTMLElement>) => void;
-  /** 每個項目的容器要註冊 ref，才能量測位置決定要插到哪裡、以及播放 FLIP 動畫 */
+  /** Each row registers its element, so positions can be measured and FLIP can be played */
   registerItem: (id: string, element: HTMLElement | null) => void;
 }
 
-/** 拖曳開始時量到的「格子」幾何。索引即為清單位置，拖曳期間不變。 */
+/** Slot geometry measured at drag start. The index is the list position and does not change. */
 interface Slot {
   top: number;
   bottom: number;
@@ -93,9 +100,9 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
 
   const itemRefs = useRef(new Map<string, HTMLElement>());
   const liveOrder = useRef<string[]>(ids);
-  /** 拖曳結束的時間戳，用來判斷緊接著的 click 是不是拖曳的殘留 */
+  /** When the last drag ended, used to decide whether the next click is drag fallout */
   const draggedAt = useRef(0);
-  /** 目前這輪按下所註冊的清理函式；元件卸載或下一次按下時呼叫 */
+  /** Cleanup for the current press, called on unmount or at the next pointer-down */
   const cleanupRef = useRef<(() => void) | null>(null);
 
   const orderedIds = dragOrder ?? ids;
@@ -105,7 +112,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
     else itemRefs.current.delete(id);
   }, []);
 
-  // 元件卸載時務必解除 window 上的監聽器，否則會外洩並在已卸載的元件上 setState
+  // Always detach the window listeners on unmount, or they leak and setState on a dead component
   useEffect(() => () => cleanupRef.current?.(), []);
 
   const captureAndPlayFlip = useCallback((exceptId: string | null) => {
@@ -118,7 +125,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
 
     return () => {
       itemRefs.current.forEach((element, id) => {
-        if (id === exceptId) return; // 被拖曳的那張由 --drag-y 跟著指標走，不參與 FLIP
+        if (id === exceptId) return; // The dragged card follows the pointer via --drag-y, so no FLIP
         const previousTop = first.get(id);
         if (previousTop === undefined) return;
 
@@ -131,8 +138,9 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
         requestAnimationFrame(() => {
           element.style.transition = `transform ${FLIP_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
           element.style.transform = '';
-          // 動畫結束後把 inline transition 清掉交還給 CSS，否則它會一直用較高的
-          // 優先權蓋過樣式表（連 .city-row--dragging 的 transition: none 都壓不過）
+          // Clear the inline transition once the animation ends and hand control back to CSS.
+          // Left in place it outranks the stylesheet forever - even .city-row--dragging's
+          // transition: none cannot override it.
           window.setTimeout(() => {
             element.style.transition = '';
           }, FLIP_DURATION_MS);
@@ -144,7 +152,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
   const onCardPointerDown = useCallback(
     (id: string, event: React.PointerEvent<HTMLElement>) => {
       if (event.button !== 0) return;
-      // 刪除鈕不該啟動拖曳
+      // The remove button must not start a drag
       if ((event.target as HTMLElement).closest('.city-card__remove')) return;
 
       const dragged = itemRefs.current.get(id);
@@ -152,7 +160,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
 
       cleanupRef.current?.();
 
-      // 清掉任何殘留的拖曳位移（例如上一次拖曳被系統中斷沒收到 pointerup）
+      // Clear any leftover offset, e.g. from a previous drag the system interrupted before pointerup
       itemRefs.current.forEach((element) => {
         element.style.removeProperty('--drag-y');
         element.style.transition = '';
@@ -169,8 +177,8 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
 
       const follow = (clientY: number) => {
         const offsetParent = dragged.offsetParent as HTMLElement | null;
-        // 用「未套用 transform 的版面位置」計算，才不會被換位時 React 尚未搬好
-        // DOM 的時間差、或拿起時的 scale/rotate 污染（見檔案頂部說明）
+        // Measured from the untransformed layout position, so neither the frame where React has not
+        // yet moved the DOM node nor the pick-up scale/rotate can skew it (see the header comment)
         const layoutTop = offsetParent
           ? offsetParent.getBoundingClientRect().top + dragged.offsetTop
           : dragged.getBoundingClientRect().top;
@@ -192,8 +200,8 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
         });
         grabOffsetY = clientY - dragged.getBoundingClientRect().top;
 
-        // 以 inline style 關閉 transition，不依賴 class 何時被 React 套上，
-        // 否則第一次移動還在 transition 期間，卡片起步會慢半拍
+        // Kill the transition via inline style rather than waiting for React to apply the class,
+        // otherwise the first movement is still transitioning and the card starts a beat late
         dragged.style.transition = 'none';
         setDragOrder(liveOrder.current);
         setDraggingId(id);
@@ -201,9 +209,9 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
         follow(clientY);
       };
 
-      // 用 const arrow 而非 function 宣告：hoisted 的 function 會讓 TypeScript
-      // 放棄對外層 `dragged` 的 narrowing（理論上可在初始化前被呼叫）。
-      // onMove 不呼叫它，因此也不需要提升。
+      // A const arrow rather than a function declaration: hoisting makes TypeScript discard the
+      // narrowing on the outer `dragged` (it could in principle be called before initialisation).
+      // onMove does not call it, so nothing needs hoisting.
       const finish = (commit: boolean) => {
         window.clearTimeout(longPressTimer);
         window.removeEventListener('pointermove', onMove);
@@ -212,7 +220,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
         window.removeEventListener('touchmove', blockTouchScroll);
         cleanupRef.current = null;
 
-        if (!active) return; // 從未進入拖曳＝這是一次點擊，什麼都不用做
+        if (!active) return; // Never became a drag, so this was a click - nothing to undo
 
         if (commit) {
           onCommit(liveOrder.current);
@@ -227,7 +235,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
         if (prefersReducedMotion()) {
           dragged.style.removeProperty('--drag-y');
         } else {
-          // 位移歸零，卡片沿著 CSS 的彈性曲線滑回自己的格子
+          // Offset back to zero; the card glides home along the CSS spring curve
           dragged.style.setProperty('--drag-y', '0px');
           window.setTimeout(() => dragged.style.removeProperty('--drag-y'), SETTLE_DURATION_MS);
         }
@@ -239,7 +247,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
             Math.abs(moveEvent.clientX - startX) > ACTIVATE_DISTANCE_PX ||
             Math.abs(moveEvent.clientY - startY) > ACTIVATE_DISTANCE_PX;
           if (!movedFar) return;
-          // 觸控：長按成立前就移動，代表使用者想捲動清單，直接放棄這次拖曳
+          // Touch: movement before the long press completes means scroll intent - abandon the drag
           if (isTouch) {
             window.clearTimeout(longPressTimer);
             window.removeEventListener('pointermove', onMove);
@@ -258,8 +266,8 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
         const fromIndex = current.indexOf(id);
         if (fromIndex < 0) return;
 
-        // 落點 = 卡片中心（也就是指標）目前壓在哪一個格子上。
-        // 不用「越過幾條中線」來數，那會把卡片自己的中線也算進去。
+        // The target slot is whichever one the card's centre - the pointer - currently sits over.
+        // Counting how many midlines have been crossed would include the card's own midline.
         let targetIndex = slots.findIndex((slot) => moveEvent.clientY < slot.bottom);
         if (targetIndex < 0) targetIndex = slots.length - 1;
         targetIndex = Math.min(targetIndex, current.length - 1);
@@ -282,7 +290,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
       window.addEventListener('pointercancel', onCancel);
-      // 非被動，才有辦法 preventDefault 擋下捲動
+      // Non-passive, which is what allows preventDefault to block scrolling
       window.addEventListener('touchmove', blockTouchScroll, { passive: false });
       cleanupRef.current = () => finish(false);
 
@@ -291,7 +299,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
     [onCommit, captureAndPlayFlip],
   );
 
-  /** 剛拖曳完的那一下 click 是放開手指的副作用，不該被當成「點擊卡片開詳細頁」 */
+  /** The click right after a drag is a side effect of releasing, not a request to open the city */
   const onCardClickCapture = useCallback((event: React.MouseEvent<HTMLElement>) => {
     if (Date.now() - draggedAt.current < CLICK_SUPPRESS_MS) {
       event.preventDefault();
@@ -301,7 +309,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
 
   const onCardKeyDown = useCallback(
     (id: string, event: React.KeyboardEvent<HTMLElement>) => {
-      // 需要 Alt，否則會吃掉方向鍵在清單中移動焦點的一般行為
+      // Alt is required, or this would swallow the arrow keys' normal focus movement
       if (!event.altKey) return;
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       event.preventDefault();
@@ -319,7 +327,7 @@ export function useDragReorder(ids: string[], onCommit: (orderedIds: string[]) =
     [ids, onCommit, captureAndPlayFlip],
   );
 
-  // 外部順序變動時同步 liveOrder，否則下一次拖曳會以過期的順序起算
+  // Sync liveOrder when the external order changes, or the next drag starts from a stale order
   useEffect(() => {
     if (dragOrder === null) liveOrder.current = ids;
   }, [ids, dragOrder]);
