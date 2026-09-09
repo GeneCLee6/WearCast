@@ -29,8 +29,8 @@ export const strings = {
 
   cityList: {
     sectionLabel: 'Saved cities',
-    dragHint: 'Drag the handle to reorder, or use the arrow keys',
-    dragHandleLabel: (city: string) => `Reorder ${city}. Use the up and down arrow keys to move it`,
+    dragHint: 'Tap a city for details. Press and hold to drag it into a new order.',
+    reorderHint: (city: string) => `Press and hold to reorder ${city}, or hold Alt and press the up and down arrow keys`,
     viewCityLabel: (city: string) => `View the full forecast for ${city}`,
     removeCityLabel: (city: string) => `Remove ${city}`,
     footerNote: 'Forecasts are cached for 20 minutes to stay within the free API tier.',
@@ -45,6 +45,8 @@ export const strings = {
     locating: 'Locating…',
     noResults: 'No matching city found. Check the spelling and try again.',
     add: 'Add',
+    added: (city: string) => `Added ${city}`,
+    clearSearch: 'Clear search',
     unknownSearchError: 'Something went wrong while searching for that city.',
     unknownLocationError: 'Something went wrong while getting your location.',
     reverseLookupFailed: 'Found your location, but no matching city name. Try adding it by search instead.',

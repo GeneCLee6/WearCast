@@ -8,8 +8,9 @@ import { useDragReorder } from '../../src/presentation/hooks/useDragReorder';
  * 因此這裡聚焦在可測且對使用者最重要的部分：鍵盤替代操作、邊界情況、外部資料是唯一真實來源。
  */
 
-function keyEvent(key: string) {
-  return { key, preventDefault: vi.fn() } as unknown as React.KeyboardEvent<HTMLElement>;
+/** 鍵盤重排需要 Alt（見 useDragReorder：否則會吃掉方向鍵移動焦點的一般行為） */
+function keyEvent(key: string, altKey = true) {
+  return { key, altKey, preventDefault: vi.fn() } as unknown as React.KeyboardEvent<HTMLElement>;
 }
 
 /**
@@ -28,32 +29,25 @@ function makeItem(top: number, height = 100): HTMLElement {
 }
 
 /**
- * 假的拖曳把手：把 hook 註冊的 pointermove / pointerup listener 收集起來，
- * 測試才能像瀏覽器那樣真的「觸發移動」，而不是重複呼叫 onHandlePointerDown
- * （那等於重新開始一次拖曳，位移永遠是 0，測不到跟隨行為）。
+ * 假的指標事件。監聽器掛在 window 上（不使用 pointer capture），
+ * 因此測試用 window.dispatchEvent 就能忠實模擬移動與放開。
  */
-function makeHandle() {
-  const listeners = new Map<string, (event: PointerEvent) => void>();
-  const handle = {
-    setPointerCapture: vi.fn(),
-    addEventListener: (type: string, fn: (event: PointerEvent) => void) => listeners.set(type, fn),
-    removeEventListener: (type: string) => listeners.delete(type),
-  };
-  return {
-    handle,
-    move: (clientY: number) => listeners.get('pointermove')?.({ clientY } as PointerEvent),
-    up: () => listeners.get('pointerup')?.({} as PointerEvent),
-  };
-}
-
-function pointerEvent(clientY: number, handle: ReturnType<typeof makeHandle>['handle']) {
+function pointerDownEvent(clientY: number, pointerType: 'mouse' | 'touch' = 'mouse') {
   return {
     button: 0,
+    clientX: 0,
     clientY,
-    pointerId: 1,
+    pointerType,
+    target: document.createElement('div'),
     preventDefault: vi.fn(),
-    currentTarget: handle,
   } as unknown as React.PointerEvent<HTMLElement>;
+}
+
+function firePointer(type: 'pointermove' | 'pointerup', clientY: number) {
+  const event = new Event(type) as Event & { clientX: number; clientY: number };
+  event.clientX = 0;
+  event.clientY = clientY;
+  window.dispatchEvent(event);
 }
 
 describe('useDragReorder', () => {
@@ -67,7 +61,7 @@ describe('useDragReorder', () => {
     const onCommit = vi.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b', 'c'], onCommit));
 
-    act(() => result.current.onHandleKeyDown('a', keyEvent('ArrowDown')));
+    act(() => result.current.onCardKeyDown('a', keyEvent('ArrowDown')));
 
     expect(onCommit).toHaveBeenCalledWith(['b', 'a', 'c']);
   });
@@ -76,7 +70,7 @@ describe('useDragReorder', () => {
     const onCommit = vi.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b', 'c'], onCommit));
 
-    act(() => result.current.onHandleKeyDown('c', keyEvent('ArrowUp')));
+    act(() => result.current.onCardKeyDown('c', keyEvent('ArrowUp')));
 
     expect(onCommit).toHaveBeenCalledWith(['a', 'c', 'b']);
   });
@@ -85,8 +79,8 @@ describe('useDragReorder', () => {
     const onCommit = vi.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b'], onCommit));
 
-    act(() => result.current.onHandleKeyDown('a', keyEvent('ArrowUp')));
-    act(() => result.current.onHandleKeyDown('b', keyEvent('ArrowDown')));
+    act(() => result.current.onCardKeyDown('a', keyEvent('ArrowUp')));
+    act(() => result.current.onCardKeyDown('b', keyEvent('ArrowDown')));
 
     expect(onCommit).not.toHaveBeenCalled();
   });
@@ -95,15 +89,15 @@ describe('useDragReorder', () => {
     const onCommit = vi.fn();
     const { result } = renderHook(() => useDragReorder(['a', 'b'], onCommit));
 
-    act(() => result.current.onHandleKeyDown('a', keyEvent('Enter')));
-    act(() => result.current.onHandleKeyDown('zzz', keyEvent('ArrowDown')));
+    act(() => result.current.onCardKeyDown('a', keyEvent('Enter')));
+    act(() => result.current.onCardKeyDown('zzz', keyEvent('ArrowDown')));
 
     expect(onCommit).not.toHaveBeenCalled();
   });
 
   it('拖曳時被拿起的卡片會跟著指標移動（--drag-y 等於指標位移）', () => {
     // 迴歸測試：早期版本只做換位，卡片留在原格子不動，
-    // 使用者要的是 Jira 那種「抓起來跟著游標走」的手感。
+    // 使用者要的是「抓起來跟著游標走」的手感。
     const items = { a: makeItem(0), b: makeItem(100), c: makeItem(200) };
     const { result } = renderHook(() => useDragReorder(['a', 'b', 'c'], vi.fn()));
 
@@ -111,21 +105,37 @@ describe('useDragReorder', () => {
       for (const [id, element] of Object.entries(items)) result.current.registerItem(id, element);
     });
 
-    const handle = makeHandle();
-    // 在卡片 a 的正中間（y=50）按下
-    act(() => result.current.onHandlePointerDown('a', pointerEvent(50, handle.handle)));
+    // 在卡片 a 的正中間（y=50）按下，再移動超過門檻以啟動拖曳
+    act(() => result.current.onCardPointerDown('a', pointerDownEvent(50)));
+    act(() => firePointer('pointermove', 80));
 
-    // 按下當下還沒移動，位移應為 0（卡片不可以一被抓起就跳位）
-    expect(items.a.style.getPropertyValue('--drag-y')).toBe('0px');
-
-    // 指標往下 30px，卡片就要跟著往下 30px
-    act(() => handle.move(80));
+    // 卡片要精確跟在指標下方
     expect(items.a.style.getPropertyValue('--drag-y')).toBe('30px');
 
-    // 再往下到 170：已越過卡片 b 的中線，順序要換，但卡片仍精確跟在指標下方
-    act(() => handle.move(170));
+    // 再往下到 170：已進入卡片 b 的格子，順序要換，且卡片仍跟著指標
+    act(() => firePointer('pointermove', 170));
     expect(items.a.style.getPropertyValue('--drag-y')).toBe('120px');
     expect(result.current.orderedIds).toEqual(['b', 'a', 'c']);
+
+    act(() => firePointer('pointerup', 170));
+  });
+
+  it('只是輕點（沒有移動也沒有長按）不算拖曳，不會改變順序', () => {
+    // 這是「點卡片看詳細、按住才拖曳」的關鍵：一次乾淨的點擊必須完全不動到排序
+    const items = { a: makeItem(0), b: makeItem(100) };
+    const onCommit = vi.fn();
+    const { result } = renderHook(() => useDragReorder(['a', 'b'], onCommit));
+
+    act(() => {
+      for (const [id, element] of Object.entries(items)) result.current.registerItem(id, element);
+    });
+
+    act(() => result.current.onCardPointerDown('a', pointerDownEvent(50)));
+    act(() => firePointer('pointerup', 50));
+
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(result.current.draggingId).toBeNull();
+    expect(items.a.style.getPropertyValue('--drag-y')).toBe('');
   });
 
   it('拖曳期間關閉 transition，卡片才不會延遲追不上游標', () => {
@@ -135,9 +145,11 @@ describe('useDragReorder', () => {
     act(() => {
       for (const [id, element] of Object.entries(items)) result.current.registerItem(id, element);
     });
-    act(() => result.current.onHandlePointerDown('a', pointerEvent(50, makeHandle().handle)));
+    act(() => result.current.onCardPointerDown('a', pointerDownEvent(50)));
+    act(() => firePointer('pointermove', 80));
 
     expect(items.a.style.transition).toBe('none');
+    act(() => firePointer('pointerup', 80));
   });
 
   it('外部清單變動（新增/刪除城市）時立即反映，不會被本地狀態覆蓋', () => {
