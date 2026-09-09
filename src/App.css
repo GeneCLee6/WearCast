@@ -343,7 +343,8 @@
 
 .add-city__input {
   width: 100%;
-  padding: 10px 12px 10px 34px;
+  /* 右側留出空間給清除鈕（.add-city__clear），文字才不會跑到鈕底下 */
+  padding: 10px 34px 10px 34px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
@@ -380,6 +381,28 @@
 
 .add-city__message--error {
   color: var(--danger);
+}
+
+.add-city__clear {
+  position: absolute;
+  inset-inline-end: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.add-city__clear:hover,
+.add-city__clear:focus-visible {
+  background: var(--border-strong);
+  color: var(--text-primary);
 }
 
 .add-city__results {
@@ -465,11 +488,21 @@
 /* ---- 可拖曳排序的清單列 ---- */
 
 .city-row {
+  /* 整張卡片就是拖曳對象（沒有把手）。長按會被瀏覽器解讀成選取文字，必須關掉，
+     否則拖到一半整張卡的文字會反白。touch-action 刻意維持預設值：設成 none 會讓
+     手機無法用手指滑過清單捲頁，觸控的捲動/拖曳之爭由 useDragReorder 處理。 */
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   display: flex;
   align-items: stretch;
   gap: 4px;
   border-radius: var(--radius-lg);
-  /* FLIP 動畫由 JS 直接設定 transform/transition，這裡只負責拿起與放下的視覺變化 */
+  /* --drag-y 由 useDragReorder 在拖曳時寫入，讓卡片實際跟著指標移動。
+     放手時把它歸零，卡片就會沿著這條 transition 滑回自己的格子。
+     FLIP 動畫（其他卡片讓位）則由 JS 直接設定 inline transform，會暫時蓋過這裡。 */
+  transform: translateY(var(--drag-y, 0px));
   transition:
     transform var(--duration-base) var(--ease-spring),
     box-shadow var(--duration-base) var(--ease-out);
@@ -482,12 +515,20 @@
 
 /* 拿起：放大 + 微傾 + 抬升陰影，明確表示「這張卡片離開了清單平面」 */
 .city-row--dragging {
-  transform: scale(1.03) rotate(-1.1deg);
+  cursor: grabbing;
+  /* 跟隨位移 + 拿起的放大微傾疊在同一個 transform 上。
+     拖曳中必須關掉 transition，否則卡片會慢半拍追不上游標。 */
+  transform: translateY(var(--drag-y, 0px)) scale(1.03) rotate(-1.1deg);
+  transition: none;
   box-shadow: var(--shadow-lift);
-  z-index: 5;
+  z-index: 20;
   position: relative;
   cursor: grabbing;
+  /* 拖曳中的卡片不該攔截指標事件，落點判斷才不會被自己擋住 */
+  pointer-events: none;
+  will-change: transform;
 }
+
 
 .city-row--dragging .city-card {
   box-shadow: none;
@@ -508,37 +549,8 @@
   }
 }
 
-.city-row__handle {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  /* 44px 是觸控目標的建議最小尺寸，方便在手機上按住拖曳（DESIGN.md 觸控友善） */
-  width: 26px;
-  min-height: 44px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-muted);
-  opacity: 0.45;
-  cursor: grab;
-  /* 關鍵：讓瀏覽器把觸控手勢交給我們處理，否則按住拖曳會變成捲動頁面 */
-  touch-action: none;
-  user-select: none;
-  transition:
-    opacity var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out);
-}
 
-.city-row__handle:hover,
-.city-row__handle:focus-visible {
-  opacity: 1;
-  background: var(--surface-hover);
-}
 
-.city-row__handle:active {
-  cursor: grabbing;
-  opacity: 1;
-}
 
 /* ---- 城市卡片 ---- */
 
@@ -1169,8 +1181,13 @@
 
 /* 使用者要求減少動態時，關閉所有「拿起/放下」的變形效果（index.css 已全域關閉轉場） */
 @media (prefers-reduced-motion: reduce) {
+  /* 減少動態：不放大、不傾斜，但「跟著指標走」是拖曳的功能本身而非裝飾，必須保留 */
   .city-row--dragging {
-    transform: none;
+    transform: translateY(var(--drag-y, 0px));
+  }
+
+  .city-row {
+    transition: none;
   }
 
   .city-row--landed .city-card,

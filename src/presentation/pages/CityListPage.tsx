@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { GripVertical } from 'lucide-react';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
 import { useWeatherStore } from '../../application/stores/useWeatherStore';
 import { CityCard } from '../components/CityCard';
@@ -43,10 +42,8 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
     [cityIds, reorderCities],
   );
 
-  const { orderedIds, draggingId, landedId, onHandlePointerDown, onHandleKeyDown, registerItem } = useDragReorder(
-    cityIds,
-    handleReorder,
-  );
+  const { orderedIds, draggingId, landedId, onCardPointerDown, onCardClickCapture, onCardKeyDown, registerItem } =
+    useDragReorder(cityIds, handleReorder);
 
   useEffect(() => {
     for (const city of cities) {
@@ -83,16 +80,15 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
             .join(' ');
 
           return (
-            <div key={city.id} ref={(element) => registerItem(city.id, element)} className={rowClass}>
-              <button
-                type="button"
-                className="city-row__handle"
-                aria-label={strings.cityList.dragHandleLabel(city.nameEn)}
-                onPointerDown={(event) => onHandlePointerDown(city.id, event)}
-                onKeyDown={(event) => onHandleKeyDown(city.id, event)}
-              >
-                <GripVertical size={16} aria-hidden="true" />
-              </button>
+            // 整張卡片就是拖曳對象：輕點開詳細頁、按住拖曳（見 useDragReorder 的說明）
+            <div
+              key={city.id}
+              ref={(element) => registerItem(city.id, element)}
+              className={rowClass}
+              onPointerDown={(event) => onCardPointerDown(city.id, event)}
+              onClickCapture={onCardClickCapture}
+              onKeyDown={(event) => onCardKeyDown(city.id, event)}
+            >
               <CityCard
                 city={city}
                 entry={entries[city.id] ?? EMPTY_ENTRY}
