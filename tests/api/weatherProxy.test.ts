@@ -37,14 +37,21 @@ describe('handleWeatherProxy', () => {
 
   it('the status endpoint returns booleans only and nothing derived from a key', async () => {
     const result = await handleWeatherProxy('/api/weather?op=status', ENV);
-    expect(result.body).toEqual({ providers: { openweathermap: true, weatherapi: false }, configured: true });
+    expect(result.body).toEqual({
+      providers: { openweathermap: true, weatherapi: false, openmeteo: true },
+      configured: true,
+    });
     expect(JSON.stringify(result.body)).not.toContain('test-key');
   });
 
-  it('buildStatusResult reports configured=false when nothing is set', () => {
+  it('reports a keyless provider as ready even with no environment at all', () => {
+    // Open-Meteo needs no credential, so it is usable on a completely unconfigured server. The
+    // per-provider map is what the client actually reads (see useApiStatusStore), which is why the
+    // key-requiring providers must still report false here rather than being masked by the
+    // aggregate flag.
     expect(buildStatusResult({}).body).toEqual({
-      providers: { openweathermap: false, weatherapi: false },
-      configured: false,
+      providers: { openweathermap: false, weatherapi: false, openmeteo: true },
+      configured: true,
     });
   });
 

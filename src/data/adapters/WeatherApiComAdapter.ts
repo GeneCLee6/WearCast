@@ -39,6 +39,8 @@ interface WeatherApiComCondition {
 
 interface WeatherApiComCurrent {
   last_updated_epoch: number;
+  /** Local-time string for the same instant, e.g. "2026-09-09 21:15" - see deriveUtcOffsetSeconds */
+  last_updated?: string;
   temp_c: number;
   feelslike_c: number;
   is_day: 0 | 1;
@@ -105,6 +107,25 @@ export function mapWeatherApiComConditionCode(code: number, isDay: boolean): Wea
   // All other rain, including drizzle and intermittent showers
   if ((code >= 1063 && code <= 1201) || code === 1240) return 'light-rain';
   return 'unknown';
+}
+
+/**
+ * Work out the city's UTC offset from the pair of fields WeatherAPI.com already returns.
+ *
+ * Unlike Open-Meteo and OpenWeatherMap, this provider reports no offset directly. It does return the
+ * same instant twice though: `last_updated_epoch` as a true epoch, and `last_updated` as a
+ * local-time string. The difference between them is the offset.
+ *
+ * The result is rounded to the nearest 15 minutes because every real timezone is a multiple of 15,
+ * which absorbs the seconds-level skew between the two fields. Returns undefined when the string is
+ * missing or unparseable, so the UI falls back to the viewer's timezone rather than to a wrong one.
+ */
+function deriveUtcOffsetSeconds(current: WeatherApiComCurrent): number | undefined {
+  if (!current.last_updated) return undefined;
+  const asIfUtc = Date.parse(`${current.last_updated.replace(' ', 'T')}:00Z`);
+  if (Number.isNaN(asIfUtc)) return undefined;
+  const quarterHours = Math.round((asIfUtc / 1000 - current.last_updated_epoch) / 900);
+  return quarterHours * 900;
 }
 
 function buildCurrentWeather(raw: WeatherApiComCurrent): CurrentWeather {
@@ -179,6 +200,7 @@ export function createWeatherApiComAdapter(): WeatherApiClient {
       const nowMs = Date.now();
       return {
         cityId: city.id,
+        utcOffsetSeconds: deriveUtcOffsetSeconds(raw.current),
         current: buildCurrentWeather(raw.current),
         daily: raw.forecast.forecastday.slice(0, days).map(buildDailyForecast),
         hourly: buildHourly(raw.forecast.forecastday, nowMs),

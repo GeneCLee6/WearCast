@@ -123,7 +123,11 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
         {forecast && forecast.hourly.length > 0 && (
           <section className="card detail__hourly">
             <h3 className="card__title">{strings.today.hourly}</h3>
-            <HourlyStrip hourly={forecast.hourly} />
+            <HourlyStrip
+              hourly={forecast.hourly}
+              now={forecast.fetchedAt}
+              utcOffsetSeconds={forecast.utcOffsetSeconds}
+            />
           </section>
         )}
 
@@ -138,7 +142,7 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
           {forecast && (
             <section className="card detail__conditions">
               <h3 className="card__title">{strings.today.conditions}</h3>
-              <ConditionStats current={forecast.current} />
+              <ConditionStats current={forecast.current} utcOffsetSeconds={forecast.utcOffsetSeconds} />
             </section>
           )}
 

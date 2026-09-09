@@ -42,6 +42,8 @@ interface OwmWeatherEntry {
 
 interface OwmCurrentResponse {
   dt: number;
+  /** Shift in seconds from UTC for this location - used to render clock times in the city's zone */
+  timezone?: number;
   main: { temp: number; feels_like: number; humidity: number; pressure?: number };
   weather: OwmWeatherEntry[];
   wind?: { speed: number };
@@ -182,6 +184,7 @@ export function createOpenWeatherMapAdapter(): WeatherApiClient {
 
       return {
         cityId: city.id,
+        utcOffsetSeconds: currentRaw.timezone,
         current: buildCurrentWeather(currentRaw),
         daily,
         hourly: buildHourly(forecastRaw.list),

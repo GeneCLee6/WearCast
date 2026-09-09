@@ -157,6 +157,36 @@ describe('generateOutfitSuggestion', () => {
     expect(at(31)).toContain('hot');
   });
 
+  it('cool and dry (10 <= t < 20) still gets advice and never falls through to the fallback', () => {
+    // Regression test: Melbourne at 12 C, dry, low UV produced only the fallback. veryCold covers
+    // below 10, mildRainy needs rain above 60%, and comfortable starts at 20 - so the most common
+    // band in both default cities had no temperature rule at all.
+    const forecast = makeForecast(
+      { temperatureC: 12, humidity: 70, precipitationProbability: 5 },
+      { maxTemperatureC: 13, minTemperatureC: 10, precipitationProbability: 5 },
+    );
+
+    const suggestion = generateOutfitSuggestion(forecast);
+    expect(suggestion.items.some((i) => i.reasonCode === 'cool')).toBe(true);
+    expect(suggestion.items.some((i) => i.reasonCode === 'fallback')).toBe(false);
+  });
+
+  it('cool rule boundaries: 9 stays with the very-cold rule, 10 and 19 are cool, 20 is comfortable', () => {
+    const codesAt = (temperatureC: number) =>
+      generateOutfitSuggestion(
+        makeForecast(
+          { temperatureC, humidity: 60, precipitationProbability: 0 },
+          { maxTemperatureC: temperatureC, minTemperatureC: temperatureC - 2, precipitationProbability: 0 },
+        ),
+      ).items.map((i) => i.reasonCode);
+
+    expect(codesAt(9)).toContain('very-cold');
+    expect(codesAt(9)).not.toContain('cool');
+    expect(codesAt(10)).toContain('cool');
+    expect(codesAt(19)).toContain('cool');
+    expect(codesAt(20)).not.toContain('cool');
+  });
+
   it('the output cityId matches the input forecast', () => {
     const forecast = makeForecast({ temperatureC: 22 });
     const suggestion = generateOutfitSuggestion(forecast);

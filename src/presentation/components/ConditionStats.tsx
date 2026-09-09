@@ -8,6 +8,11 @@ import { describeUvIndex, strings } from '../strings';
 
 interface ConditionStatsProps {
   current: CurrentWeather;
+  /**
+   * The city's UTC offset, so sunrise and sunset read in that city's local time.
+   * Without it a viewer in Taipei would see Melbourne's 06:30 sunrise rendered as 04:30.
+   */
+  utcOffsetSeconds?: number;
 }
 
 interface StatTile {
@@ -26,7 +31,7 @@ interface StatTile {
  * rather than rendering "--" or a placeholder value, matching the LSP rule that missing means
  * missing. So the UV tile is absent on the OpenWeatherMap free tier and present on WeatherAPI.com.
  */
-export function ConditionStats({ current }: ConditionStatsProps) {
+export function ConditionStats({ current, utcOffsetSeconds }: ConditionStatsProps) {
   const unit = useTemperatureUnit((s) => s.unit);
   const tiles: StatTile[] = [];
 
@@ -90,7 +95,7 @@ export function ConditionStats({ current }: ConditionStatsProps) {
       key: 'sunrise',
       icon: <Sunrise size={18} aria-hidden="true" />,
       label: strings.today.sunrise,
-      value: formatClockTime(current.sunrise),
+      value: formatClockTime(current.sunrise, utcOffsetSeconds),
     });
   }
 
@@ -99,7 +104,7 @@ export function ConditionStats({ current }: ConditionStatsProps) {
       key: 'sunset',
       icon: <Sunset size={18} aria-hidden="true" />,
       label: strings.today.sunset,
-      value: formatClockTime(current.sunset),
+      value: formatClockTime(current.sunset, utcOffsetSeconds),
     });
   }
 

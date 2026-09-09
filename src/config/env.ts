@@ -11,7 +11,7 @@
  * (see src/application/stores/useApiStatusStore.ts).
  */
 
-export type WeatherProvider = 'openweathermap' | 'weatherapi';
+export type WeatherProvider = 'openmeteo' | 'openweathermap' | 'weatherapi';
 
 export interface AppConfig {
   /** Which weather provider adapter to use. Not a secret, so it is safe on the client. */
@@ -23,8 +23,15 @@ export interface AppConfig {
   useMockWeather: boolean;
 }
 
+/**
+  * Open-Meteo is the default: it needs no API key, returns genuine hourly data and a UV index, and
+  * forecasts further out than the OpenWeatherMap free tier. An unrecognised value falls back to it
+  * rather than to a provider that would then demand a key nobody configured.
+  */
 function resolveProvider(raw: string | undefined): WeatherProvider {
-  return raw === 'weatherapi' ? 'weatherapi' : 'openweathermap';
+  if (raw === 'weatherapi') return 'weatherapi';
+  if (raw === 'openweathermap') return 'openweathermap';
+  return 'openmeteo';
 }
 
 function readConfig(): AppConfig {

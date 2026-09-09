@@ -81,6 +81,8 @@ export function createMockWeatherApiClient(now: () => number = () => Date.now())
 
       return {
         cityId: city.id,
+        // Fixtures pretend to be UTC, so clock times render the same on every machine
+        utcOffsetSeconds: 0,
         current: {
           observedAt: nowMs,
           temperatureC: baseTempC,

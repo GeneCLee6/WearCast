@@ -139,6 +139,25 @@ const hotHydrationRule: OutfitRule = (ctx) => {
 };
 
 /**
+ * Cool but not cold (10 <= t < 20).
+ *
+ * Found the same way as warmDayRule: by running the app against live data. Melbourne at 12 C, dry,
+ * with low UV produced no temperature advice at all, because veryCold covers below 10, mildRainy
+ * needs rain above 60%, and comfortable starts at 20. That leaves the single most common band in
+ * both default cities uncovered.
+ *
+ * Added rather than folded into an existing predicate, per OCP (RULES.md 1.2).
+ */
+const coolDayRule: OutfitRule = (ctx) => {
+  if (ctx.temperatureC < VERY_COLD_TEMP_C || ctx.temperatureC >= COMFY_LOW_C) return null;
+  return {
+    icon: 'jacket',
+    text: 'Cool out - long sleeves, and a light jacket if you will be outside a while',
+    reasonCode: 'cool',
+  };
+};
+
+/**
  * Warm, but not yet hot (26 < t <= 30).
  *
  * Why this rule exists: comfortableDefaultRule covers 20-26 and hotTshirtRule covers above 30, so
@@ -277,7 +296,8 @@ export const OUTFIT_RULES: OutfitRule[] = [
   extremeDayNightDiffRule,
   moderateUvRule,
   extremeUvRule,
-  // ---- Coverage gap found while testing against the real API ----
+  // ---- Coverage gaps found while testing against the real API ----
+  coolDayRule,
   warmDayRule,
 ];
 

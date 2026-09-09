@@ -6,6 +6,14 @@ import { WeatherIcon } from './WeatherIcon';
 
 interface HourlyStripProps {
   hourly: HourlyForecast[];
+  /**
+   * The instant this forecast was fetched, used to decide which slot is labelled "Now".
+   * Passed in rather than read from Date.now() during render: calling an impure function while
+   * rendering makes the output depend on when React happens to re-run the component.
+   */
+  now: number;
+  /** The city's UTC offset, so the hour labels read in that city's local time rather than the viewer's */
+  utcOffsetSeconds?: number;
 }
 
 /**
@@ -16,7 +24,7 @@ interface HourlyStripProps {
  * A provider without hourly data returns an empty array, and this whole section is then hidden
  * rather than filled with invented entries.
  */
-export function HourlyStrip({ hourly }: HourlyStripProps) {
+export function HourlyStrip({ hourly, now, utcOffsetSeconds }: HourlyStripProps) {
   const unit = useTemperatureUnit((s) => s.unit);
 
   if (hourly.length === 0) return null;
@@ -26,7 +34,7 @@ export function HourlyStrip({ hourly }: HourlyStripProps) {
       {hourly.map((hour, index) => (
         <li key={hour.time} className={`hourly__item${index === 0 ? ' hourly__item--now' : ''}`}>
           <span className="hourly__time" data-numeric>
-            {formatHour(hour.time)}
+            {formatHour(hour.time, now, utcOffsetSeconds)}
           </span>
           <WeatherIcon condition={hour.condition} size={32} decorative />
           <span className="hourly__temp temp">{formatTemperature(hour.temperatureC, unit)}</span>

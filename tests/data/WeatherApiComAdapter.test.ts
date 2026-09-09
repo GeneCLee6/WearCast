@@ -17,6 +17,7 @@ const city = DEFAULT_FAVORITE_CITIES[1]; // Melbourne
 const WEATHERAPI_RESPONSE = {
   current: {
     last_updated_epoch: 1_757_000_000,
+    last_updated: '2026-09-04 22:53',
     temp_c: 14.2,
     feelslike_c: 12.8,
     is_day: 1 as const,
