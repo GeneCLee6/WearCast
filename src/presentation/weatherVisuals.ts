@@ -1,8 +1,8 @@
 import type { WeatherCondition } from '../domain/entities/WeatherForecast';
 import type { OutfitIconKey } from '../domain/entities/OutfitSuggestion';
 
-// Meteocons（@bybas/weather-icons，MIT）。以 SVG 檔匯入，Vite 會轉成 URL，
-// 由 vite-plugin-pwa 一併預先快取，離線也能顯示。
+// Meteocons (@bybas/weather-icons, MIT). Imported as SVG files, which Vite turns into URLs and
+// vite-plugin-pwa precaches, so they still render offline.
 import clearDay from '@bybas/weather-icons/production/fill/all/clear-day.svg';
 import clearNight from '@bybas/weather-icons/production/fill/all/clear-night.svg';
 import partlyCloudyDay from '@bybas/weather-icons/production/fill/all/partly-cloudy-day.svg';
@@ -16,16 +16,18 @@ import windIcon from '@bybas/weather-icons/production/fill/all/wind.svg';
 import notAvailableIcon from '@bybas/weather-icons/production/fill/all/not-available.svg';
 
 /**
- * 天氣狀況 / 穿搭建議 → 圖示與漸層樣式的對照表。
- * 純粹的視覺呈現對照，屬於 Presentation 層關注點，不放進 Domain（見 RULES.md SRP）。
+ * Lookup tables from weather condition and outfit advice to icons and gradient classes.
+ * Purely presentational mapping, so it belongs in Presentation and not Domain (RULES.md, SRP).
  *
- * 為什麼改用 Meteocons 而不是 emoji：
- * emoji 由「使用者的作業系統」決定字形，同一個 ☀️ 在 Windows / macOS / Android 上長得完全不同，
- * 既無法維持設計一致性，在部分平台上也相當粗糙。這不只是美觀問題，而是跨平台呈現的正確性問題。
- * Meteocons 是 MIT 授權的 SVG，跟著專案一起出貨，任何裝置看到的都一樣。
+ * Why Meteocons instead of emoji:
+ * emoji glyphs are chosen by the user's operating system, so the same sun character looks entirely
+ * different on Windows, macOS and Android - and distinctly crude on some of them. That makes it a
+ * cross-platform correctness problem, not only an aesthetic one.
+ * Meteocons are MIT-licensed SVGs shipped with the project, so every device sees the same thing.
  */
 
-/** 天氣狀況 → Meteocons 圖示的 URL。這是全專案唯一的對照點，Domain 的 WeatherCondition 不因此改變。 */
+/** Condition to Meteocons icon URL. The single mapping point in the project; the Domain
+    WeatherCondition type is unaffected by it. */
 export const CONDITION_ICON: Record<WeatherCondition, string> = {
   'clear-day': clearDay,
   'clear-night': clearNight,
@@ -40,7 +42,7 @@ export const CONDITION_ICON: Record<WeatherCondition, string> = {
   unknown: notAvailableIcon,
 };
 
-/** 天氣狀況的英文可讀描述，作為圖示的替代文字（無障礙） */
+/** Readable descriptions used as the icons' alternative text (accessibility) */
 export const CONDITION_LABEL: Record<WeatherCondition, string> = {
   'clear-day': 'Clear',
   'clear-night': 'Clear night',
@@ -56,8 +58,9 @@ export const CONDITION_LABEL: Record<WeatherCondition, string> = {
 };
 
 /**
- * 穿搭建議圖示：使用 lucide-react 的圖示名稱（線性風格，與 DESIGN.md 第 4 節一致）。
- * 這裡只存「名稱」，實際元件由 OutfitSuggestionCard 對應，避免這個純資料模組 import React。
+ * Outfit advice icons, named after lucide-react components (the outline style DESIGN.md 4 calls
+ * for). Only the names live here; OutfitSuggestionCard resolves them to components, which keeps this
+ * pure-data module free of any React import.
  */
 export type OutfitLucideIcon =
   | 'shirt'
@@ -86,9 +89,9 @@ export const OUTFIT_ICON: Record<OutfitIconKey, OutfitLucideIcon> = {
 };
 
 /**
- * 依天氣狀況決定卡片背景漸層 class（見 DESIGN.md 1.4）。
- * 呼叫端需另外處理「Dark Mode 一律套用夜間漸層」的規則（DESIGN.md 第 5 節），
- * 這裡只負責「白天情境下，依天氣狀況決定漸層」的對照。
+ * Pick the background gradient class for a condition (DESIGN.md 1.1).
+ * The caller separately applies the "dark mode always uses the night gradient" rule (DESIGN.md 5);
+ * this function only answers "which gradient does this condition map to".
  */
 export function conditionGradientClass(condition: WeatherCondition): string {
   switch (condition) {
@@ -99,13 +102,14 @@ export function conditionGradientClass(condition: WeatherCondition): string {
     case 'light-rain':
     case 'heavy-rain':
       return 'gradient-rain';
-    // 雷雨與一般降雨分開：兩者的體感與該做的準備完全不同，卡片顏色不該一樣
+    // Thunderstorms are separated from ordinary rain: they feel different and call for different
+    // preparation, so the cards should not share a colour
     case 'thunderstorm':
       return 'gradient-thunderstorm';
     case 'snow':
       return 'gradient-snow';
-    // 「多雲時晴」是最常出現的天氣，若和陰天共用同一個灰色漸層，
-    // 整個 App 大多數時候看起來都一樣。給它自己的色調才有辨識度。
+    // Partly cloudy is the most common condition of all. Sharing the grey overcast gradient made
+    // the app look identical most of the time, so it gets its own hue.
     case 'partly-cloudy':
       return 'gradient-partly-cloudy';
     case 'fog':
@@ -120,8 +124,9 @@ export function conditionGradientClass(condition: WeatherCondition): string {
 }
 
 /**
- * 依溫度取得對應的刻度色（供預報溫度條的漸層使用）。
- * 門檻與 GenerateOutfitSuggestion 的體感分級大致對齊，但這裡純粹是視覺對照。
+ * Map a temperature to its scale colour, used by the forecast range bars.
+ * The thresholds roughly align with the comfort bands in GenerateOutfitSuggestion, but this is a
+ * purely visual mapping.
  */
 export function temperatureScaleVar(celsius: number): string {
   if (celsius < 10) return 'var(--temp-cold)';
