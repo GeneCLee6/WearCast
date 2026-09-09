@@ -21,7 +21,7 @@ interface CityDetailPageProps {
 }
 
 /**
- * CityDetailPage：單一城市詳細預報頁（見 PRD.md 3.2、DESIGN.md 3.2）。
+ * CityDetailPage: the full forecast for one city (PRD.md 3.2, DESIGN.md 3.2).
  */
 export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPageProps) {
   const city = useFavoriteCitiesStore((s) => s.cities.find((c) => c.id === cityId));
@@ -29,13 +29,14 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
   const fetchWeather = useWeatherStore((s) => s.fetchWeather);
   const unit = useTemperatureUnit((s) => s.unit);
 
-  // 直接開啟詳細頁（例如分享的深層連結、重新整理）時，清單頁可能還沒抓過這個城市的資料，
-  // 因此本頁自己也要負責觸發一次載入，不能假設一定是從清單頁點進來的。
+  // Opening this page directly - a shared deep link, or a reload - means the list page may never
+  // have fetched this city, so the page triggers its own load rather than assuming it was reached
+  // by tapping a card.
   useEffect(() => {
     if (city && entry.status === 'idle') {
       fetchWeather(city);
     }
-    // 只在城市或載入狀態改變時重新檢查，避免每次 render 都重打 API
+    // Re-check only when the city or its status changes, so a render does not refetch
   }, [city, entry.status, fetchWeather]);
 
   if (!city) {

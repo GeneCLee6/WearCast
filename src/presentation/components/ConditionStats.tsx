@@ -15,16 +15,16 @@ interface StatTile {
   icon: ReactNode;
   label: string;
   value: string;
-  /** 次要說明，例如 UV 指數的定性描述 */
+  /** Secondary note, such as the qualitative band for a UV index */
   note?: string;
 }
 
 /**
- * 「今日詳細數據」磚牆。純呈現元件（見 RULES.md 1.1 SRP）。
+ * The today's-conditions tile grid. A pure presentation component (SRP, RULES.md 1.1).
  *
- * 只顯示供應商真的有給的欄位：任何 undefined 的欄位會整塊不出現，
- * 而不是顯示 "--" 或塞預設值（呼應 LSP 對「缺就是缺」的要求）。
- * 因此在 OpenWeatherMap 免費方案下 UV 磚不會出現，換成 WeatherAPI.com 則會。
+ * Only fields the provider actually supplied are shown: an undefined field omits its whole tile
+ * rather than rendering "--" or a placeholder value, matching the LSP rule that missing means
+ * missing. So the UV tile is absent on the OpenWeatherMap free tier and present on WeatherAPI.com.
  */
 export function ConditionStats({ current }: ConditionStatsProps) {
   const unit = useTemperatureUnit((s) => s.unit);

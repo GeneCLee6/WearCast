@@ -3,15 +3,16 @@ import { STORAGE_KEYS } from '../../shared/constants';
 import type { TemperatureUnit } from '../../shared/temperature';
 
 /**
- * useTemperatureUnit：攝氏 / 華氏顯示單位偏好（PRD.md 3.5 選配功能、第 7 節 v1.2）。
+ * useTemperatureUnit: the Celsius/Fahrenheit display preference (PRD.md 3.5, and v1.2 in section 7).
  *
- * 與 useTheme 一樣，這是純粹的「顯示偏好」，屬於 Presentation 層的關注點——
- * Domain 一律以攝氏儲存與運算（見 WeatherForecast 的 temperatureC 欄位命名），
- * 只有畫出來的那一刻才換算，換算函式集中在 shared/temperature.ts（DRY，見 RULES.md 第 2 節）。
+ * Like useTheme this is purely a display preference and therefore a Presentation concern. The
+ * Domain stores and computes in Celsius throughout - hence field names like temperatureC - and
+ * conversion happens only at render time, through shared/temperature.ts (DRY, RULES.md 2).
  *
- * 用 zustand 而非 React state + props：溫度會出現在清單卡片、預報列表、詳細頁等多層元件中，
- * 一路 props 往下傳會讓每個元件都被迫認識這個偏好；用一個極小的 store 讓需要的元件自己讀即可。
- * 偏好持久化於 localStorage，key 集中定義在 shared/constants.ts。
+ * Zustand rather than state plus props: temperatures appear in city cards, the forecast list and
+ * the detail page, so threading the preference down would force every intermediate component to
+ * know about it. A tiny store lets the components that care read it directly.
+ * The preference is persisted to localStorage under a key defined in shared/constants.ts.
  */
 
 function readStoredUnit(): TemperatureUnit {
@@ -19,7 +20,7 @@ function readStoredUnit(): TemperatureUnit {
     const raw = window.localStorage.getItem(STORAGE_KEYS.temperatureUnit);
     if (raw === 'C' || raw === 'F') return raw;
   } catch {
-    // localStorage 不可用時（例如隱私模式）忽略，回退為攝氏
+    // Ignore an unavailable localStorage (private browsing, for instance) and fall back to Celsius
   }
   return 'C';
 }
@@ -37,7 +38,7 @@ export const useTemperatureUnit = create<TemperatureUnitState>((set, get) => ({
     try {
       window.localStorage.setItem(STORAGE_KEYS.temperatureUnit, unit);
     } catch {
-      // 寫入失敗時忽略，僅影響本次 session 的偏好記憶
+      // Ignore write failures; the only consequence is that the preference lasts this session
     }
   },
   toggleUnit: () => get().setUnit(get().unit === 'C' ? 'F' : 'C'),

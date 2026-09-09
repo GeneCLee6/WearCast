@@ -3,9 +3,9 @@ import type { FavoriteCitiesRepository } from '../../domain/interfaces/FavoriteC
 import { DEFAULT_FAVORITE_CITIES, STORAGE_KEYS } from '../../shared/constants';
 
 /**
- * LocalStorageFavoriteCitiesRepository：以 localStorage 實作 FavoriteCitiesRepository。
- * 只管常用城市清單的讀寫，與 LocalStorageWeatherCache 分開（ISP，見 RULES.md 1.4），
- * 即使兩者現階段都用 localStorage 實作。
+ * LocalStorageFavoriteCitiesRepository: the FavoriteCitiesRepository interface backed by
+ * localStorage. It handles only the saved-city list and stays separate from LocalStorageWeatherCache
+ * (ISP, RULES.md 1.4), even though both happen to use localStorage today.
  */
 export function createLocalStorageFavoriteCitiesRepository(
   storage: Storage = window.localStorage,
@@ -26,7 +26,7 @@ export function createLocalStorageFavoriteCitiesRepository(
       try {
         storage.setItem(STORAGE_KEYS.favoriteCities, JSON.stringify(cities));
       } catch {
-        // 寫入失敗時靜默忽略，不中斷使用者操作
+        // Ignore write failures silently rather than interrupting what the user is doing
       }
     },
   };

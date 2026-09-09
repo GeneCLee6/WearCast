@@ -2,7 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_WEATHER_PROVIDER?: string;
-  /** 開發專用：設為 'true' 時改用 MockWeatherApiClient 的假資料（見 src/config/env.ts） */
+  /** Development only: 'true' switches to the MockWeatherApiClient fixtures (see src/config/env.ts) */
   readonly VITE_USE_MOCK_WEATHER?: string;
 }
 
