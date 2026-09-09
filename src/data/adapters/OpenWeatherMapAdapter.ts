@@ -2,10 +2,12 @@ import type { City } from '../../domain/entities/City';
 import type {
   CurrentWeather,
   DailyForecast,
+  HourlyForecast,
   WeatherCondition,
   WeatherForecast,
 } from '../../domain/entities/WeatherForecast';
 import type { WeatherApiClient } from '../../domain/interfaces/WeatherApiClient';
+import { fetchViaWeatherProxy } from './weatherProxyClient';
 
 /**
  * OpenWeatherMapAdapter：WeatherApiClient 的具體實作，串接 OpenWeatherMap 免費方案。
@@ -15,15 +17,16 @@ import type { WeatherApiClient } from '../../domain/interfaces/WeatherApiClient'
  * - 使用量大、文件成熟、社群範例多，日後若要換成 One Call API 3.0（付費）或改用 WeatherAPI.com
  *   只需在 data/adapters/ 新增新的 Adapter 實作同一介面即可（OCP，見 RULES.md 1.2）。
  *
+ * 金鑰處理（重要）：本 Adapter 不接收也不持有 API Key。它只呼叫自家的 /api/weather 反向代理，
+ * 由伺服器端補上金鑰（見 api/_weatherProxy.ts 與 weatherProxyClient.ts）。這樣金鑰就不會被
+ * 打包進前端 bundle 而公開外洩。對 Domain 層而言介面完全沒變（仍是 WeatherApiClient）。
+ *
  * 已知限制（合理取捨，已於 README 說明）：
  * - 免費的「5 day / 3-hour forecast」端點只提供未來 5 天、每 3 小時一筆資料，並非官方 7 天逐日預報。
  *   本 Adapter 會將 3 小時區間資料依日期聚合成「每日」預報（取當日最高/最低溫、正午前後的天氣狀況代表當日圖示），
  *   因此實際可用天數約為 5–6 天，而非 PRD 理想中的 7 天。若日後升級為付費 One Call API 3.0，
  *   只需替換本檔案的 fetch 邏輯，Domain 與上層完全不受影響（LSP）。
  */
-
-const CURRENT_WEATHER_URL = 'https://api.openweathermap.org/data/2.5/weather';
-const FORECAST_URL = 'https://api.openweathermap.org/data/2.5/forecast';
 
 interface OwmWeatherEntry {
   id: number;
@@ -34,7 +37,7 @@ interface OwmWeatherEntry {
 
 interface OwmCurrentResponse {
   dt: number;
-  main: { temp: number; feels_like: number; humidity: number };
+  main: { temp: number; feels_like: number; humidity: number; pressure?: number };
   weather: OwmWeatherEntry[];
   wind?: { speed: number };
   sys?: { sunrise: number; sunset: number };
@@ -68,17 +71,6 @@ export function mapOwmConditionCode(id: number, icon: string): WeatherCondition 
   return 'unknown';
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    if (response.status === 429) {
-      throw new Error('已達 OpenWeatherMap 查詢上限，稍後再試');
-    }
-    throw new Error(`OpenWeatherMap 請求失敗（狀態碼 ${response.status}）`);
-  }
-  return (await response.json()) as T;
-}
-
 function buildCurrentWeather(raw: OwmCurrentResponse): CurrentWeather {
   const weather = raw.weather[0];
   const nowSec = raw.dt;
@@ -95,7 +87,26 @@ function buildCurrentWeather(raw: OwmCurrentResponse): CurrentWeather {
     // OpenWeatherMap 免費方案不含降雨機率與紫外線指數於 current weather 端點，明確回傳 undefined（LSP）
     precipitationProbability: undefined,
     uvIndex: undefined,
+    sunrise: raw.sys ? raw.sys.sunrise * 1000 : undefined,
+    sunset: raw.sys ? raw.sys.sunset * 1000 : undefined,
+    pressureHpa: raw.main.pressure,
   };
+}
+
+/**
+ * 免費方案的 forecast 端點本身就是「每 3 小時一筆」，直接取前幾筆即為逐時預報。
+ * 取 8 筆＝涵蓋未來約 24 小時。
+ */
+function buildHourly(list: OwmForecastListItem[], count = 8): HourlyForecast[] {
+  return list.slice(0, count).map((item) => {
+    const weather = item.weather[0];
+    return {
+      time: item.dt * 1000,
+      temperatureC: item.main.temp,
+      condition: mapOwmConditionCode(weather.id, weather.icon),
+      precipitationProbability: item.pop === undefined ? undefined : Math.round(item.pop * 100),
+    };
+  });
 }
 
 function groupForecastByDay(list: OwmForecastListItem[]): DailyForecast[] {
@@ -139,14 +150,25 @@ function groupForecastByDay(list: OwmForecastListItem[]): DailyForecast[] {
 /**
  * 建立 OpenWeatherMapAdapter。以工廠函式（而非 class）實作 WeatherApiClient 介面，
  * 依賴注入採建構子參數/工廠函式即可，不需要 DI 容器（KISS，見 RULES.md 3）。
+ * 不需要傳入 API Key——金鑰由伺服器端的 /api/weather 代理補上。
  */
-export function createOpenWeatherMapAdapter(apiKey: string): WeatherApiClient {
+export function createOpenWeatherMapAdapter(): WeatherApiClient {
   return {
     async getCurrentAndForecast(city: City, days: number): Promise<WeatherForecast> {
-      const params = `lat=${city.latitude}&lon=${city.longitude}&units=metric&appid=${apiKey}`;
       const [currentRaw, forecastRaw] = await Promise.all([
-        fetchJson<OwmCurrentResponse>(`${CURRENT_WEATHER_URL}?${params}`),
-        fetchJson<OwmForecastResponse>(`${FORECAST_URL}?${params}`),
+        fetchViaWeatherProxy<OwmCurrentResponse>({
+          op: 'current',
+          provider: 'openweathermap',
+          latitude: city.latitude,
+          longitude: city.longitude,
+        }),
+        fetchViaWeatherProxy<OwmForecastResponse>({
+          op: 'forecast',
+          provider: 'openweathermap',
+          latitude: city.latitude,
+          longitude: city.longitude,
+          days,
+        }),
       ]);
 
       const daily = groupForecastByDay(forecastRaw.list).slice(0, days);
@@ -155,6 +177,7 @@ export function createOpenWeatherMapAdapter(apiKey: string): WeatherApiClient {
         cityId: city.id,
         current: buildCurrentWeather(currentRaw),
         daily,
+        hourly: buildHourly(forecastRaw.list),
         fetchedAt: Date.now(),
         isStale: false,
       };

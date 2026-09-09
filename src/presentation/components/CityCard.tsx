@@ -1,9 +1,12 @@
+import { X } from 'lucide-react';
 import type { City } from '../../domain/entities/City';
 import type { WeatherEntry } from '../../application/stores/useWeatherStore';
 import type { EffectiveTheme } from '../hooks/useTheme';
 import { formatTemperature } from '../../shared/temperature';
 import { conditionGradientClass } from '../weatherVisuals';
 import { WeatherIcon } from './WeatherIcon';
+import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
+import { strings } from '../strings';
 
 interface CityCardProps {
   city: City;
@@ -12,51 +15,78 @@ interface CityCardProps {
   onSelect: (cityId: string) => void;
   onRemove: (cityId: string) => void;
   canRemove: boolean;
+  /** 寬螢幕版面下，這張卡片是否為目前正在檢視的城市 */
+  selected?: boolean;
 }
 
 /**
  * CityCard：城市清單頁的卡片，只負責把已經算好的資料畫出來（不含穿搭/天氣判斷邏輯，見 RULES.md 1.1）。
- * 依 DESIGN.md 5：Dark Mode 下一律套用夜間漸層，不因天氣狀況混用其他漸層。
+ * 依 DESIGN.md 5：Dark Mode 下一律套用夜間色調，不因天氣狀況混用其他漸層。
  */
-export function CityCard({ city, entry, effectiveTheme, onSelect, onRemove, canRemove }: CityCardProps) {
+export function CityCard({
+  city,
+  entry,
+  effectiveTheme,
+  onSelect,
+  onRemove,
+  canRemove,
+  selected = false,
+}: CityCardProps) {
+  const unit = useTemperatureUnit((s) => s.unit);
   const gradientClass =
-    effectiveTheme === 'dark' ? 'gradient-night' : entry.forecast ? conditionGradientClass(entry.forecast.current.condition) : 'gradient-cloudy';
+    effectiveTheme === 'dark'
+      ? 'gradient-night'
+      : entry.forecast
+        ? conditionGradientClass(entry.forecast.current.condition)
+        : 'gradient-cloudy';
+
+  const isLoading = entry.status === 'loading' || entry.status === 'idle';
 
   return (
-    <div className={`city-card ${gradientClass}`}>
+    <div className={`city-card ${gradientClass}${selected ? ' city-card--selected' : ''}`}>
       <button
         type="button"
         className="city-card__main"
         onClick={() => onSelect(city.id)}
-        aria-label={`查看 ${city.nameZh} 詳細預報`}
+        aria-label={strings.cityList.viewCityLabel(city.nameEn)}
+        aria-current={selected ? 'page' : undefined}
       >
-        <div className="city-card__name">
-          <span className="city-card__name-zh">{city.nameZh}</span>
-          <span className="city-card__name-en">{city.nameEn}</span>
-        </div>
+        <span className="city-card__name">{city.nameEn}</span>
+        <span className="city-card__country">{city.countryEn}</span>
 
-        {entry.status === 'loading' && <div className="city-card__status">載入中…</div>}
-        {entry.status === 'error' && (
-          <div className="city-card__status city-card__status--error">
-            無法取得天氣資料{entry.error ? `：${entry.error}` : ''}
-          </div>
+        {isLoading && (
+          <span className="city-card__readout" aria-hidden="true">
+            <span className="skeleton skeleton--icon skeleton--on-weather" />
+            <span className="skeleton skeleton--temp skeleton--on-weather" />
+          </span>
         )}
-        {entry.forecast && (
-          <div className="city-card__weather">
-            <WeatherIcon condition={entry.forecast.current.condition} size={32} />
-            <span className="city-card__temp">{formatTemperature(entry.forecast.current.temperatureC, 'C')}</span>
-          </div>
+
+        {entry.status === 'error' && <span className="city-card__status">{strings.detail.error}</span>}
+
+        {entry.forecast && !isLoading && (
+          <span className="city-card__readout">
+            <WeatherIcon condition={entry.forecast.current.condition} size={44} decorative />
+            <span className="city-card__temp temp">
+              {formatTemperature(entry.forecast.current.temperatureC, unit)}
+            </span>
+          </span>
         )}
-        {entry.status === 'stale' && <div className="city-card__status">資料可能非最新</div>}
+
+        {entry.forecast && !isLoading && (
+          <span className="city-card__condition">{entry.forecast.current.conditionText}</span>
+        )}
+
+        {entry.status === 'stale' && <span className="city-card__status">{strings.detail.stale}</span>}
       </button>
+
       {canRemove && (
         <button
           type="button"
           className="city-card__remove"
-          aria-label={`刪除 ${city.nameZh}`}
+          aria-label={strings.cityList.removeCityLabel(city.nameEn)}
           onClick={() => onRemove(city.id)}
         >
-          ✕
+          <X size={16} aria-hidden="true" />
         </button>
       )}
     </div>

@@ -1,8 +1,195 @@
-/* App 元件層樣式，對應 DESIGN.md 第 2、3 節的排版與字級規範 */
+/*
+ * 元件層樣式。色票、字級、斷點全部使用 index.css 定義的 token（見 DESIGN.md 第 1–3 節）。
+ *
+ * 版面系統（DESIGN.md 3.0）：整頁版面，不鎖在中央窄欄。
+ *   < 1024px：單欄堆疊，清單與詳細頁二選一（由 .app[data-view] 決定）。
+ *   ≥ 1024px：兩欄（側欄 + 主內容），兩者同時可見。
+ *   ≥ 1440px 且畫面上存在 .app__chat：自動變成三欄（未來的 AI 聊天面板，本次未實作）。
+ */
+
+/* ============================================================
+   共用元件：按鈕、卡片、載入骨架
+   ============================================================ */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.btn--ghost {
+  border-color: var(--border-subtle);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.btn--small {
+  padding: 6px 10px;
+  font-size: var(--text-xs);
+  border-color: var(--border-subtle);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+.btn--small:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn--icon {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-color: var(--border-subtle);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+}
+
+.btn--icon:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+/* 放在天氣漸層上的按鈕：用半透明白，才不會在任何漸層上失去對比 */
+.btn--on-weather {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #fff;
+  backdrop-filter: blur(4px);
+}
+
+.btn--on-weather:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.card {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.card__title {
+  margin: 0 0 14px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.card__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* 載入骨架：比空白畫面更能表達「正在載入」，也避免資料到位時版面跳動 */
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--surface-sunken) 25%, var(--surface-hover) 37%, var(--surface-sunken) 63%);
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton--on-weather {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.14) 25%,
+    rgba(255, 255, 255, 0.26) 37%,
+    rgba(255, 255, 255, 0.14) 63%
+  );
+  background-size: 400% 100%;
+}
+
+.skeleton--icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+}
+
+.skeleton--temp {
+  width: 84px;
+  height: 34px;
+}
+
+.skeleton--line {
+  width: 100%;
+  height: 14px;
+}
+
+.skeleton--hero-icon {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--radius-pill);
+}
+
+.skeleton--hero-temp {
+  width: 180px;
+  height: 62px;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+
+.weather-icon {
+  display: block;
+  flex: 0 0 auto;
+  user-select: none;
+}
+
+/* ============================================================
+   App shell
+   ============================================================ */
 
 .app {
-  max-width: 480px;
-  margin: 0 auto;
   min-height: 100%;
   display: flex;
   flex-direction: column;
@@ -12,358 +199,986 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
+  gap: 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.app__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.app__logo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.app__brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .app__title {
-  font-size: 18px;
-  font-weight: 600;
-  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
-.app__theme-toggle {
-  background: none;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  width: 36px;
-  height: 36px;
-  font-size: 16px;
+.app__tagline {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.app__api-banner {
-  margin: 0 16px 12px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #fff3e0;
-  color: #7a4a00;
-  font-size: 13px;
+.app__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.app__unit-toggle {
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
+.app__banner {
+  margin: 12px 16px 0;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--warning-text) 24%, transparent);
+  background: var(--warning-surface);
+  color: var(--warning-text);
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
-.app__api-banner code {
-  background: rgba(0, 0, 0, 0.08);
-  padding: 1px 4px;
-  border-radius: 4px;
-}
-
-.app__main {
+.app__body {
   flex: 1;
-  padding: 0 16px 32px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  width: 100%;
 }
 
-/* ---- CityListPage ---- */
+.app__sidebar,
+.app__main {
+  min-width: 0;
+  padding: 16px;
+}
 
-.city-list-page__cards {
+.app__empty {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 16px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 320px;
+  height: 100%;
+  padding: 40px 32px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  text-align: center;
+  color: var(--text-muted);
 }
 
-/* ---- CityCard（DESIGN.md 3.1）---- */
+.app__empty-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
 
-.city-card {
+.app__empty-hint {
+  margin: 0;
+  max-width: 38em;
+  font-size: var(--text-base);
+  line-height: 1.6;
+}
+
+.app__empty-hint--wide {
+  display: none;
+}
+
+/* ============================================================
+   新增城市
+   ============================================================ */
+
+.add-city__row {
+  display: flex;
+  gap: 8px;
+}
+
+.add-city__field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.add-city__field-icon {
+  position: absolute;
+  inset-inline-start: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.add-city__input {
+  width: 100%;
+  padding: 10px 12px 10px 34px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.add-city__input::placeholder {
+  color: var(--text-muted);
+}
+
+.add-city__input:hover {
+  border-color: var(--border-strong);
+}
+
+.add-city__input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.add-city__locate {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.add-city__message {
+  margin: 10px 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.add-city__message--error {
+  color: var(--danger);
+}
+
+.add-city__results {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.add-city__result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font-size: var(--text-sm);
+}
+
+.add-city__result-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.add-city__result-country {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/* ============================================================
+   城市清單
+   ============================================================ */
+
+.city-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+.city-list__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.city-list__title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.city-list__hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.city-list__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 側欄底部的說明，順帶把側欄的高度撐滿，避免清單短時下方大片空白 */
+.city-list__footer {
+  margin: auto 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+/* ---- 可拖曳排序的清單列 ---- */
+
+.city-row {
   display: flex;
   align-items: stretch;
-  border-radius: 16px;
+  gap: 4px;
+  border-radius: var(--radius-lg);
+  /* FLIP 動畫由 JS 直接設定 transform/transition，這裡只負責拿起與放下的視覺變化 */
+  transition:
+    transform var(--duration-base) var(--ease-spring),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+
+.city-row > .city-card {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 拿起：放大 + 微傾 + 抬升陰影，明確表示「這張卡片離開了清單平面」 */
+.city-row--dragging {
+  transform: scale(1.03) rotate(-1.1deg);
+  box-shadow: var(--shadow-lift);
+  z-index: 5;
+  position: relative;
+  cursor: grabbing;
+}
+
+.city-row--dragging .city-card {
+  box-shadow: none;
+}
+
+/* 放下：短暫高亮，確認「就是這張剛剛被移動」 */
+.city-row--landed .city-card {
+  animation: card-landed var(--duration-base) var(--ease-spring);
+}
+
+@keyframes card-landed {
+  0% {
+    transform: scale(1.02);
+    box-shadow: var(--shadow-md);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.city-row__handle {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  /* 44px 是觸控目標的建議最小尺寸，方便在手機上按住拖曳（DESIGN.md 觸控友善） */
+  width: 26px;
+  min-height: 44px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: grab;
+  /* 關鍵：讓瀏覽器把觸控手勢交給我們處理，否則按住拖曳會變成捲動頁面 */
+  touch-action: none;
+  user-select: none;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.city-row__handle:hover,
+.city-row__handle:focus-visible {
+  opacity: 1;
+  background: var(--surface-hover);
+}
+
+.city-row__handle:active {
+  cursor: grabbing;
+  opacity: 1;
+}
+
+/* ---- 城市卡片 ---- */
+
+.city-card {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow var(--duration-base) var(--ease-out),
+    outline-color var(--duration-fast) var(--ease-out);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.city-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.city-card--selected {
+  outline-color: var(--accent);
 }
 
 .city-card__main {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'name readout'
+    'country readout'
+    'condition readout';
+  align-items: center;
+  gap: 0 12px;
   background: none;
   border: none;
   color: inherit;
-  text-align: left;
-  padding: 16px;
+  text-align: start;
+  padding: 15px 16px;
+  min-width: 0;
 }
 
 .city-card__name {
-  display: flex;
-  flex-direction: column;
+  grid-area: name;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
 }
 
-.city-card__name-zh {
-  font-size: 18px;
-  font-weight: 600;
+.city-card__country {
+  grid-area: country;
+  font-size: var(--text-xs);
+  opacity: 0.82;
+  line-height: 1.4;
 }
 
-.city-card__name-en {
-  font-size: 13px;
-  opacity: 0.85;
+.city-card__condition {
+  grid-area: condition;
+  font-size: var(--text-xs);
+  opacity: 0.86;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.city-card__weather {
+.city-card__readout {
+  grid-area: readout;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.city-card__temp {
-  font-size: 32px;
-  font-weight: 700;
-}
-
-.city-card__status {
-  font-size: 13px;
-  opacity: 0.9;
-}
-
-.city-card__status--error {
-  color: #ffe0d6;
-}
-
-.city-card__remove {
-  background: rgba(0, 0, 0, 0.15);
-  border: none;
-  color: #fff;
-  width: 32px;
-  align-self: stretch;
-}
-
-/* ---- AddCityForm ---- */
-
-.add-city-form {
-  margin-top: 8px;
-}
-
-.add-city-form__row {
-  display: flex;
-  gap: 8px;
-}
-
-.add-city-form__input {
-  flex: 1;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-card-bg);
-  color: var(--color-text-primary);
-}
-
-.add-city-form__submit {
-  padding: 10px 16px;
-  border: none;
-  border-radius: 8px;
-  background: var(--color-accent);
-  color: #fff;
-  font-weight: 600;
-}
-
-.add-city-form__message {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  margin: 8px 0 0;
-}
-
-.add-city-form__message--error {
-  color: var(--color-danger);
-}
-
-.add-city-form__results {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
-  display: flex;
-  flex-direction: column;
   gap: 6px;
 }
 
-.add-city-form__result {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-card-bg);
-}
-
-.add-city-form__result button {
-  border: none;
-  border-radius: 6px;
-  background: var(--color-accent);
-  color: #fff;
-  padding: 4px 10px;
-  font-size: 13px;
-}
-
-/* ---- CityDetailPage（DESIGN.md 3.2）---- */
-
-.city-detail-page__back {
-  background: none;
-  border: none;
-  color: var(--color-text-secondary);
-  font-size: 14px;
-  padding: 12px 0;
-}
-
-.city-detail-page__header {
-  border-radius: 16px;
-  padding: 24px 20px;
-  color: #fff;
-}
-
-.city-detail-page__title {
-  margin: 0 0 12px;
-  font-size: 24px;
-  font-weight: 600;
-}
-
-.city-detail-page__name-en {
-  font-size: 14px;
-  font-weight: 400;
-  opacity: 0.85;
-}
-
-.city-detail-page__current {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.city-detail-page__temp {
-  font-size: 60px;
+.city-card__temp {
+  font-size: var(--text-2xl);
   font-weight: 700;
-  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
-.city-detail-page__desc {
-  font-size: 16px;
-  margin: 8px 0 0;
+.city-card__status {
+  grid-area: condition;
+  font-size: var(--text-xs);
+  opacity: 0.9;
 }
 
-.city-detail-page__feels-like,
-.city-detail-page__updated {
-  font-size: 13px;
-  opacity: 0.85;
-  margin: 4px 0 0;
-}
-
-.city-detail-page__stale {
-  font-size: 13px;
-  margin: 8px 0 0;
-  background: rgba(255, 143, 0, 0.25);
-  border-radius: 8px;
-  padding: 6px 10px;
-  display: inline-block;
-}
-
-.city-detail-page__error {
-  background: rgba(0, 0, 0, 0.15);
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin-top: 8px;
-}
-
-.city-detail-page__error button {
-  margin-top: 6px;
+.city-card__remove {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  align-self: stretch;
   border: none;
-  border-radius: 6px;
-  padding: 6px 12px;
-  background: #fff;
-  color: var(--color-text-primary);
-  font-weight: 600;
+  background: rgba(0, 0, 0, 0.16);
+  color: #fff;
+  opacity: 0.75;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
 }
 
-/* ---- ForecastList ---- */
+.city-card__remove:hover {
+  background: rgba(0, 0, 0, 0.32);
+  opacity: 1;
+}
 
-.forecast-list {
+/* ============================================================
+   詳細頁
+   ============================================================ */
+
+.detail {
   display: flex;
+  flex-direction: column;
   gap: 12px;
-  overflow-x: auto;
-  padding: 16px 4px;
+  animation: detail-enter var(--duration-base) var(--ease-out);
 }
 
-.forecast-list__item {
-  flex: 0 0 auto;
-  width: 72px;
+@keyframes detail-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.detail__back {
+  align-self: flex-start;
+}
+
+.detail__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.detail__hero {
+  position: relative;
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  /* 疊一層由下往上的暗色遮罩，確保白字在任何漸層上都維持對比（DESIGN.md 第 6 節） */
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.22) 100%), var(--gradient-cloudy);
+}
+
+.detail__hero.gradient-clear-day {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.22) 100%),
+    var(--gradient-clear-day);
+}
+.detail__hero.gradient-cloudy {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.22) 100%), var(--gradient-cloudy);
+}
+.detail__hero.gradient-rain {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.22) 100%), var(--gradient-rain);
+}
+.detail__hero.gradient-night {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.22) 100%), var(--gradient-night);
+}
+.detail__hero.gradient-snow {
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.22) 100%), var(--gradient-snow);
+}
+
+.detail__place {
+  margin-bottom: 6px;
+}
+
+.detail__city {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.detail__country {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  opacity: 0.85;
+}
+
+.detail__now,
+.detail__hero-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.detail__temp {
+  font-size: var(--text-display);
+  font-weight: 800;
+  /* 大字級需要更緊的字距才不會鬆散，這是 DESIGN.md 第 2 節「溫度是視覺焦點」的落實 */
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+.detail__condition {
+  margin: 4px 0 0;
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.detail__feels,
+.detail__updated {
+  margin: 3px 0 0;
+  font-size: var(--text-sm);
+  opacity: 0.85;
+}
+
+.detail__stale {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.26);
+  font-size: var(--text-xs);
+}
+
+.detail__error {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.detail__error p {
+  margin: 0 0 10px;
+  font-size: var(--text-sm);
+}
+
+.detail__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* ---- 逐時預報 ---- */
+
+.hourly {
+  list-style: none;
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.hourly__item {
+  flex: 1 0 74px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  background: var(--color-card-bg);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 12px 8px;
-  font-size: 13px;
-  color: var(--color-text-secondary);
+  gap: 3px;
+  padding: 11px 6px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
 }
 
-.forecast-list__day {
-  font-weight: 600;
-  color: var(--color-text-primary);
+.hourly__item--now {
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
-.forecast-list__temps {
-  color: var(--color-text-primary);
-  font-size: 13px;
-}
-
-/* ---- 詳細數據區塊 ---- */
-
-.city-detail-page__stats {
-  display: flex;
-  gap: 16px;
-  margin: 12px 0;
-}
-
-.city-detail-page__stat {
-  flex: 1;
-  background: var(--color-card-bg);
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  padding: 12px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--color-text-secondary);
-}
-
-/* ---- OutfitSuggestionCard（DESIGN.md 3.3）---- */
-
-.outfit-card {
-  background: var(--color-card-bg);
-  border-radius: 16px;
-  padding: 16px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  margin-top: 8px;
-}
-
-.outfit-card__title {
-  margin: 0 0 12px;
-  font-size: 16px;
+.hourly__time {
   font-weight: 600;
 }
 
-.outfit-card__list {
+.hourly__temp {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.hourly__pop {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---- 7 天預報：每天一列 + 溫度範圍條 ---- */
+
+.forecast {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
-.outfit-card__item {
-  display: flex;
+.forecast__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.forecast__row {
+  display: grid;
+  grid-template-columns: minmax(72px, 0.9fr) 34px minmax(46px, 0.6fr) 46px minmax(90px, 3fr) 46px;
   align-items: center;
   gap: 10px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--color-text-primary);
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background-color var(--duration-fast) var(--ease-out);
+  border-radius: var(--radius-sm);
 }
 
-.outfit-card__icon {
-  font-size: 20px;
+.forecast__row:last-child {
+  border-bottom: none;
 }
 
-.outfit-card__empty {
-  color: var(--color-text-secondary);
-  font-size: 14px;
+.forecast__row:hover {
+  background: var(--surface-hover);
+}
+
+.forecast__day {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.forecast__weekday {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.forecast__date {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.forecast__pop {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.forecast__temp {
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-align: end;
+}
+
+.forecast__temp--min {
+  color: var(--text-muted);
+}
+
+.forecast__temp--max {
+  color: var(--text-primary);
+}
+
+/* 溫度範圍條：軌道代表「整週的最低到最高溫」，色條是這一天的範圍 */
+.forecast__track {
+  position: relative;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  overflow: hidden;
+}
+
+.forecast__bar {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width var(--duration-base) var(--ease-out);
+}
+
+/* ---- 今日詳細數據磚牆 ---- */
+
+.stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 10px;
+}
+
+.stats__tile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'icon label'
+    'value value'
+    'note note';
+  gap: 2px 8px;
+  padding: 12px 13px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.stats__icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+}
+
+.stats__label {
+  grid-area: label;
+  align-self: center;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stats__value {
+  grid-area: value;
+  margin-top: 4px;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.stats__note {
+  grid-area: note;
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+}
+
+/* ---- 穿搭建議卡片 ---- */
+
+.outfit__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.outfit__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.outfit__icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.outfit__item--skeleton {
+  align-items: center;
+}
+
+.outfit__item--skeleton .skeleton--icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+}
+
+/* ============================================================
+   斷點
+   ============================================================ */
+
+/* 窄螢幕（< 1024px）：清單與詳細頁二選一，維持原本的單欄流程 */
+@media (max-width: 1023px) {
+  .app[data-view='list'] .app__main {
+    display: none;
+  }
+
+  .app[data-view='detail'] .app__sidebar {
+    display: none;
+  }
+
+  .city-list__footer {
+    margin-top: 4px;
+  }
+
+  .forecast__row {
+    grid-template-columns: minmax(58px, 1fr) 30px 42px 42px minmax(60px, 2fr) 42px;
+    gap: 7px;
+  }
+
+  .detail__temp {
+    font-size: 3.25rem;
+  }
+}
+
+/* 寬螢幕（≥ 1024px）：側欄 + 主內容同時可見 */
+@media (min-width: 1024px) {
+  .app__header {
+    padding: 12px 24px;
+  }
+
+  .app__banner {
+    margin: 12px 24px 0;
+  }
+
+  .app__body {
+    grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+    grid-template-areas: 'sidebar main';
+    align-items: stretch;
+    /* 59px ≈ sticky header 的高度，讓側欄的分隔線至少延伸滿一個畫面高 */
+    min-height: calc(100vh - 59px);
+  }
+
+  .app__sidebar {
+    grid-area: sidebar;
+    padding: 18px 14px 18px 24px;
+    border-right: 1px solid var(--border-subtle);
+    /* 側欄自己捲動，主內容區捲動時清單不會跟著跑掉 */
+    position: sticky;
+    top: 59px;
+    height: calc(100vh - 59px);
+    overflow-y: auto;
+  }
+
+  .app__main {
+    grid-area: main;
+    padding: 18px 24px 32px;
+  }
+
+  /* 寬螢幕下清單一直都在，返回按鈕沒有意義 */
+  .detail__back {
+    display: none;
+  }
+
+  .app__empty-hint--wide {
+    display: block;
+  }
+
+  .app__empty-hint--narrow {
+    display: none;
+  }
+}
+
+/*
+ * 桌機（≥ 1280px）：主內容排成兩欄，把整頁高度填滿。
+ * 左欄是「當下 + 逐時 + 七日」的時間軸，右欄是「數據 + 穿搭建議」的摘要。
+ */
+@media (min-width: 1280px) {
+  .detail__grid {
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+    grid-template-areas:
+      'hero aside'
+      'hourly aside'
+      'forecast aside';
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    gap: 14px;
+  }
+
+  .detail__hero {
+    grid-area: hero;
+    padding: 30px;
+  }
+
+  .detail__hourly {
+    grid-area: hourly;
+  }
+
+  .detail__forecast {
+    grid-area: forecast;
+  }
+
+  .detail__aside {
+    grid-area: aside;
+  }
+
+  /* 七日預報吃掉剩餘高度，避免整頁下半部留白 */
+  .detail__forecast .forecast {
+    height: 100%;
+    justify-content: space-between;
+  }
+
+  .detail__forecast .forecast__row {
+    padding: 11px 6px;
+  }
+}
+
+/* 超寬螢幕（≥ 1440px）：更大的呼吸空間 */
+@media (min-width: 1440px) {
+  .app__main {
+    padding: 22px 32px 40px;
+  }
+
+  .app__sidebar {
+    padding: 22px 16px 22px 32px;
+  }
+
+  .detail__temp {
+    font-size: 4.75rem;
+  }
+}
+
+/*
+ * 超寬螢幕（≥ 1440px）＋ 畫面上存在 AI 聊天面板時，自動變成三欄。
+ * 目前 .app__chat 尚未實作，因此這條規則不會生效，也不會留下空欄；
+ * 未來只要在 .app__body 內加入 <aside class="app__chat"> 就會自動套用（見 ARCHITECTURE.md 第 9 節）。
+ */
+@media (min-width: 1440px) {
+  .app__body:has(.app__chat) {
+    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(320px, 400px);
+    grid-template-areas: 'sidebar main chat';
+  }
+
+  .app__chat {
+    grid-area: chat;
+    min-width: 0;
+    padding: 22px 32px 40px 14px;
+    border-left: 1px solid var(--border-subtle);
+  }
+}
+
+/* 使用者要求減少動態時，關閉所有「拿起/放下」的變形效果（index.css 已全域關閉轉場） */
+@media (prefers-reduced-motion: reduce) {
+  .city-row--dragging {
+    transform: none;
+  }
+
+  .city-row--landed .city-card,
+  .detail {
+    animation: none;
+  }
+
+  .skeleton {
+    animation: none;
+  }
 }

@@ -37,6 +37,25 @@ export interface CurrentWeather {
   uvIndex?: number;
   /** 是否為夜間（供決定 clear-day / clear-night 等圖示與配色使用） */
   isDaytime: boolean;
+  /** 日出時間（epoch ms），供應商若無則為 undefined */
+  sunrise?: number;
+  /** 日落時間（epoch ms），供應商若無則為 undefined */
+  sunset?: number;
+  /** 氣壓（hPa），供應商若無則為 undefined */
+  pressureHpa?: number;
+}
+
+/**
+ * 逐時預報的單一時間點。
+ * OpenWeatherMap 免費方案的 forecast 端點本來就是「每 3 小時一筆」，
+ * WeatherAPI.com 免費方案也提供逐時資料，因此這是真實資料而非補上來的假欄位。
+ */
+export interface HourlyForecast {
+  /** 該時間點（epoch ms） */
+  time: number;
+  temperatureC: number;
+  condition: WeatherCondition;
+  precipitationProbability?: number;
 }
 
 export interface DailyForecast {
@@ -57,6 +76,12 @@ export interface WeatherForecast {
   current: CurrentWeather;
   /** 未來多日預報（含今日），依日期升冪排序 */
   daily: DailyForecast[];
+  /**
+   * 未來約一天內的逐時預報，依時間升冪排序。
+   * 供應商沒有逐時資料時回傳空陣列（而不是省略此欄位或塞假資料），
+   * 讓所有 Adapter 的回傳形狀維持一致（LSP，見 RULES.md 1.3）。
+   */
+  hourly: HourlyForecast[];
   /** 資料取得時間戳，用於快取有效期判斷 */
   fetchedAt: number;
   /**
