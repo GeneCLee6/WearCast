@@ -129,6 +129,34 @@ describe('generateOutfitSuggestion', () => {
     expect(suggestion.items.length).toBeGreaterThan(0);
   });
 
+  it('溫暖但未達炎熱（26 < t ≤ 30）也要給建議，不可落到 fallback', () => {
+    // 迴歸測試：實測真實 API 時新竹回傳 30.0°C、濕度 60%，
+    // 當時 comfortable(20–26) 與 hot(>30) 都不觸發，整張卡只剩 fallback。
+    const forecast = makeForecast(
+      { temperatureC: 30, humidity: 60, precipitationProbability: 0 },
+      { maxTemperatureC: 30, minTemperatureC: 25, precipitationProbability: 0 },
+    );
+
+    const suggestion = generateOutfitSuggestion(forecast);
+    expect(suggestion.items.some((i) => i.reasonCode === 'warm')).toBe(true);
+    expect(suggestion.items.some((i) => i.reasonCode === 'fallback')).toBe(false);
+  });
+
+  it('warm 規則的邊界：26 度不觸發、30 度觸發、超過 30 度改由 hot 規則接手', () => {
+    const at = (temperatureC: number) =>
+      generateOutfitSuggestion(
+        makeForecast(
+          { temperatureC, humidity: 60, precipitationProbability: 0 },
+          { maxTemperatureC: temperatureC, minTemperatureC: temperatureC - 4, precipitationProbability: 0 },
+        ),
+      ).items.map((i) => i.reasonCode);
+
+    expect(at(26)).not.toContain('warm');
+    expect(at(30)).toContain('warm');
+    expect(at(31)).not.toContain('warm');
+    expect(at(31)).toContain('hot');
+  });
+
   it('輸出的 cityId 與輸入 forecast 一致', () => {
     const forecast = makeForecast({ temperatureC: 22 });
     const suggestion = generateOutfitSuggestion(forecast);

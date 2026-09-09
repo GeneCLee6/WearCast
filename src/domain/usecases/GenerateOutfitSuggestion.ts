@@ -136,6 +136,23 @@ const hotHydrationRule: OutfitRule = (ctx) => {
   };
 };
 
+/**
+ * 溫暖但還沒到「熱」的區間（26 < t ≤ 30）。
+ *
+ * 為什麼需要這條規則：`comfortableDefaultRule` 只涵蓋 20–26，`hotTshirtRule` 只涵蓋 > 30，
+ * 中間這段沒有任何溫度規則會觸發。實測真實 API 時，新竹剛好回傳 30.0°C、濕度 60%，
+ * 結果整張穿搭卡只顯示 fallback 的「今天沒什麼特別的」——而 27–30°C 明明是需要建議的天氣。
+ * 這是規則涵蓋範圍的缺口，不是判斷式錯誤，因此依 OCP 以「新增規則」補齊（見 RULES.md 1.2）。
+ */
+const warmDayRule: OutfitRule = (ctx) => {
+  if (ctx.temperatureC <= COMFY_HIGH_C || ctx.temperatureC > HOT_TEMP_C) return null;
+  return {
+    icon: 't-shirt',
+    text: 'Warm out — light layers you can take off',
+    reasonCode: 'warm',
+  };
+};
+
 const comfortableDefaultRule: OutfitRule = (ctx) => {
   const inComfyRange = ctx.temperatureC >= COMFY_LOW_C && ctx.temperatureC <= COMFY_HIGH_C;
   if (!inComfyRange) return null;
@@ -257,6 +274,8 @@ export const OUTFIT_RULES: OutfitRule[] = [
   extremeDayNightDiffRule,
   moderateUvRule,
   extremeUvRule,
+  // ---- 實測真實 API 後補齊的涵蓋缺口 ----
+  warmDayRule,
 ];
 
 const FALLBACK_ITEM: OutfitAdviceItem = {
