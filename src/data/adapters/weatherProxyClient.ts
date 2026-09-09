@@ -1,20 +1,22 @@
 import type { WeatherProvider } from '../../config/env';
 
 /**
- * 前端呼叫自家 /api/weather 反向代理的共用工具（Data 層）。
+ * Shared helper for calling our own /api/weather reverse proxy from the client (Data layer).
  * Shared fetch helper for the app's own /api/weather proxy.
  *
- * 為什麼所有 Adapter 都要走這裡（安全性）：
- * 第三方 API Key 只存在於伺服器端環境變數（WEATHER_API_KEY，無 VITE_ 前綴），前端完全拿不到，
- * 也不會被打包進 JS bundle。前端只知道「呼叫自家的 /api/weather」，金鑰由 api/weather.ts 補上。
+ * Why every adapter goes through here (security):
+ * the third-party key exists only as a server-side environment variable (WEATHER_API_KEY, with no
+ * VITE_ prefix). The client cannot read it and it never enters the JS bundle. All the client knows
+ * is how to call our own /api/weather; api/weather.ts supplies the key.
  *
- * 集中在此檔案的原因（DRY）：路徑、錯誤訊息轉換、未設定金鑰的判斷只寫一次，
- * OpenWeatherMapAdapter / 城市搜尋 / 未來的其他 Adapter 都共用。
+ * Why it is centralised (DRY): the path, the error translation and the not-configured check are
+ * written once and shared by OpenWeatherMapAdapter, city search, and any future adapter.
  */
 
 const WEATHER_PROXY_PATH = '/api/weather';
 
-/** 伺服器尚未設定金鑰時，代理會回 503 + 這個 code；轉成使用者看得懂的錯誤訊息 */
+/** With no key configured the proxy answers 503 with this code, which is turned into a message a
+    user can act on */
 export const NOT_CONFIGURED_CODE = 'not_configured';
 
 interface ProxyErrorBody {
@@ -43,41 +45,41 @@ function buildProxyUrl(query: WeatherProxyQuery): string {
 }
 
 /**
- * 呼叫代理並回傳解析後的 JSON。
- * 任何失敗都以 Error 拋出（含使用者看得懂的中文訊息），由 GetForecastForCity 決定如何降級
- * （見 ARCHITECTURE.md 第 6 節）；Adapter 本身不做快取或降級。
+ * Call the proxy and return the parsed JSON.
+ * Any failure throws an Error carrying a message safe to show the user. GetForecastForCity decides
+ * how to degrade (ARCHITECTURE.md 6); adapters themselves do no caching and no fallback.
  */
 export async function fetchViaWeatherProxy<T>(query: WeatherProxyQuery): Promise<T> {
   let response: Response;
   try {
     response = await fetch(buildProxyUrl(query));
   } catch {
-    throw new Error('無法連線到天氣服務，請確認網路狀態後重試');
+    throw new Error('Could not reach the weather service. Check your connection and try again.');
   }
 
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as ProxyErrorBody;
-    throw new Error(body.message ?? `天氣服務請求失敗（狀態碼 ${response.status}）`);
+    throw new Error(body.message ?? `The weather service request failed (status ${response.status})`);
   }
 
   return (await response.json()) as T;
 }
 
 export interface WeatherProxyStatus {
-  /** 至少有一個供應商的金鑰已設定 */
+  /** True when at least one provider has a key configured */
   configured: boolean;
-  /** 各供應商是否已設定金鑰，例如 { openweathermap: true, weatherapi: false } */
+  /** Per-provider configuration state, e.g. { openweathermap: true, weatherapi: false } */
   providers: Record<string, boolean>;
 }
 
 /**
- * 查詢伺服器端是否已設定金鑰。
- * 回傳的內容只有布林值，不包含任何金鑰內容，因此可以安全地讓前端讀取。
+ * Ask the server whether a key is configured.
+ * The response contains booleans only and nothing derived from a key, so it is safe for the client.
  */
 export async function fetchWeatherProxyStatus(): Promise<WeatherProxyStatus> {
   const response = await fetch(`${WEATHER_PROXY_PATH}?op=status`);
   if (!response.ok) {
-    throw new Error(`無法確認天氣服務狀態（狀態碼 ${response.status}）`);
+    throw new Error(`Could not determine the weather service status (status ${response.status})`);
   }
   return (await response.json()) as WeatherProxyStatus;
 }
