@@ -15,12 +15,12 @@
   color-scheme: light;
 
   /* ---- 中性階（Light）---- */
-  --surface-base: #f2f5f9; /* 頁面底色 */
+  --surface-base: #eef3fb; /* 頁面底色（帶一點藍調，避免純灰的呆板） */
   --surface-raised: #ffffff; /* 卡片 */
-  --surface-sunken: #e6ecf4; /* 輸入框、進度軌 */
-  --surface-hover: #eef2f8;
-  --border-subtle: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --surface-sunken: #e2eaf6; /* 輸入框、進度軌 */
+  --surface-hover: #e7eefa;
+  --border-subtle: #dde5f2;
+  --border-strong: #c3d0e4;
 
   --text-primary: #0f172a;
   --text-secondary: #475569;
@@ -29,18 +29,21 @@
   --text-on-weather: #ffffff;
 
   /* ---- 強調色與語意色（Light）---- */
-  --accent: #0369a1;
-  --accent-hover: #075985;
-  --accent-soft: #e0f2fe;
+  --accent: #0b6fce;
+  --accent-hover: #0857a6;
+  --accent-soft: #dceafd;
+  /* 暖色副強調：只用於小面積highlight（溫度、目前時段、落地提示），避免整個介面都是藍的 */
+  --accent-warm: #c2410c;
+  --accent-warm-soft: #ffe9d9;
   --danger: #b42318;
   --warning-surface: #fff5e6;
   --warning-text: #7a4a00;
 
   /* ---- 溫度刻度（預報溫度條的漸層，冷 → 熱）---- */
-  --temp-cold: #4a90d9;
-  --temp-mild: #4cb782;
-  --temp-warm: #e8a33d;
-  --temp-hot: #dd6b3d;
+  --temp-cold: #2e9be6;
+  --temp-mild: #22c08a;
+  --temp-warm: #f5a524;
+  --temp-hot: #f2542d;
 
   /* ---- 陰影 ---- */
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
@@ -71,12 +74,16 @@
 
   /* ---- 天氣狀況主題漸層（DESIGN.md 1.4）----
      每一段的「最亮端」都已驗證白字對比 ≥ 4.5:1，因此卡片文字一律可用白色。 */
-  --gradient-clear-day: linear-gradient(140deg, #1c7cb8 0%, #0f4f80 100%);
-  --gradient-cloudy: linear-gradient(140deg, #61738c 0%, #42536b 100%);
-  --gradient-rain: linear-gradient(140deg, #3a4ba0 0%, #212c6b 100%);
-  --gradient-night: linear-gradient(140deg, #2c2a4a 0%, #12112b 100%);
-  --gradient-sunset: linear-gradient(140deg, #b35f17 0%, #8c420f 100%);
-  --gradient-snow: linear-gradient(140deg, #54718c 0%, #3b5266 100%);
+  --gradient-clear-day: linear-gradient(140deg, #0077c8 0%, #004e96 100%);
+  --gradient-cloudy: linear-gradient(140deg, #4e6699 0%, #2e3c63 100%);
+  --gradient-partly-cloudy: linear-gradient(140deg, #12718f 0%, #0e4c6e 100%);
+  --gradient-thunderstorm: linear-gradient(140deg, #4c1d95 0%, #251046 100%);
+  --gradient-fog: linear-gradient(140deg, #5a5e6b 0%, #3a3d47 100%);
+  --gradient-windy: linear-gradient(140deg, #0f6b5c 0%, #08453b 100%);
+  --gradient-rain: linear-gradient(140deg, #1e40af 0%, #172554 100%);
+  --gradient-night: linear-gradient(140deg, #3b1e6e 0%, #150b2e 100%);
+  --gradient-sunset: linear-gradient(140deg, #c2410c 0%, #7c2d12 100%);
+  --gradient-snow: linear-gradient(140deg, #3e6e96 0%, #274a6b 100%);
 }
 
 /*
@@ -86,29 +93,31 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --surface-base: #0b1220;
-  --surface-raised: #141c2e;
-  --surface-sunken: #0a101c;
-  --surface-hover: #1b2438;
-  --border-subtle: #24304a;
-  --border-strong: #33415c;
+  --surface-base: #080c18;
+  --surface-raised: #141b2f;
+  --surface-sunken: #05090f;
+  --surface-hover: #1c2440;
+  --border-subtle: #263050;
+  --border-strong: #36426a;
 
   --text-primary: #e8eef9;
   --text-secondary: #a7b4cc;
   --text-muted: #8593ae;
   --text-on-accent: #06121f;
 
-  --accent: #56b6f5;
-  --accent-hover: #7cc6f8;
-  --accent-soft: #16283f;
+  --accent: #4fb0ff;
+  --accent-hover: #7cc6ff;
+  --accent-soft: #14263f;
+  --accent-warm: #fb923c;
+  --accent-warm-soft: #33210f;
   --danger: #ff9c8f;
   --warning-surface: #2a2010;
   --warning-text: #f5cf95;
 
-  --temp-cold: #6aa9e8;
-  --temp-mild: #5cc795;
-  --temp-warm: #f0b45a;
-  --temp-hot: #f08055;
+  --temp-cold: #56b3f0;
+  --temp-mild: #45d3a0;
+  --temp-warm: #ffc061;
+  --temp-hot: #ff7a52;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
@@ -116,52 +125,68 @@
 
   /* 深色模式下所有卡片一律使用夜間漸層（DESIGN.md 第 5 節），
      但仍為不同天氣保留些微色偏，避免整片死黑。 */
-  --gradient-clear-day: linear-gradient(140deg, #1d3a5c 0%, #0d1c30 100%);
-  --gradient-cloudy: linear-gradient(140deg, #2a3446 0%, #151c28 100%);
-  --gradient-rain: linear-gradient(140deg, #22305e 0%, #101733 100%);
-  --gradient-night: linear-gradient(140deg, #232145 0%, #0d0c1f 100%);
-  --gradient-sunset: linear-gradient(140deg, #4a2a18 0%, #23140b 100%);
-  --gradient-snow: linear-gradient(140deg, #24344a 0%, #121a26 100%);
+  --gradient-clear-day: linear-gradient(140deg, #0b4c86 0%, #06213f 100%);
+  --gradient-cloudy: linear-gradient(140deg, #2b3658 0%, #151b2e 100%);
+  --gradient-partly-cloudy: linear-gradient(140deg, #0d4c63 0%, #06202c 100%);
+  --gradient-thunderstorm: linear-gradient(140deg, #2e1065 0%, #140828 100%);
+  --gradient-fog: linear-gradient(140deg, #33363f 0%, #1a1c22 100%);
+  --gradient-windy: linear-gradient(140deg, #0a4438 0%, #04201b 100%);
+  --gradient-rain: linear-gradient(140deg, #1b2f86 0%, #0c1330 100%);
+  --gradient-night: linear-gradient(140deg, #2e1b5e 0%, #100a24 100%);
+  --gradient-sunset: linear-gradient(140deg, #7a2a10 0%, #2a0f08 100%);
+  --gradient-snow: linear-gradient(140deg, #24486b 0%, #101b2a 100%);
 }
 
 @media (prefers-color-scheme: dark) {
+  /* 這裡的值必須與上方 :root[data-theme='dark'] 完全一致。
+     useTheme 會把解析後的實際主題寫進 data-theme，因此這個區塊實際上只影響
+     「JS 執行前的第一次繪製」（避免跟隨系統深色的使用者看到一閃的亮色）。
+     內容由上方區塊複製而來，改配色時兩邊要一起改。 */
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --surface-base: #0b1220;
-    --surface-raised: #141c2e;
-    --surface-sunken: #0a101c;
-    --surface-hover: #1b2438;
-    --border-subtle: #24304a;
-    --border-strong: #33415c;
+    --surface-base: #080c18;
+    --surface-raised: #141b2f;
+    --surface-sunken: #05090f;
+    --surface-hover: #1c2440;
+    --border-subtle: #263050;
+    --border-strong: #36426a;
 
     --text-primary: #e8eef9;
     --text-secondary: #a7b4cc;
     --text-muted: #8593ae;
     --text-on-accent: #06121f;
 
-    --accent: #56b6f5;
-    --accent-hover: #7cc6f8;
-    --accent-soft: #16283f;
+    --accent: #4fb0ff;
+    --accent-hover: #7cc6ff;
+    --accent-soft: #14263f;
+    --accent-warm: #fb923c;
+    --accent-warm-soft: #33210f;
     --danger: #ff9c8f;
     --warning-surface: #2a2010;
     --warning-text: #f5cf95;
 
-    --temp-cold: #6aa9e8;
-    --temp-mild: #5cc795;
-    --temp-warm: #f0b45a;
-    --temp-hot: #f08055;
+    --temp-cold: #56b3f0;
+    --temp-mild: #45d3a0;
+    --temp-warm: #ffc061;
+    --temp-hot: #ff7a52;
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
     --shadow-lift: 0 20px 40px rgba(0, 0, 0, 0.6);
 
-    --gradient-clear-day: linear-gradient(140deg, #1d3a5c 0%, #0d1c30 100%);
-    --gradient-cloudy: linear-gradient(140deg, #2a3446 0%, #151c28 100%);
-    --gradient-rain: linear-gradient(140deg, #22305e 0%, #101733 100%);
-    --gradient-night: linear-gradient(140deg, #232145 0%, #0d0c1f 100%);
-    --gradient-sunset: linear-gradient(140deg, #4a2a18 0%, #23140b 100%);
-    --gradient-snow: linear-gradient(140deg, #24344a 0%, #121a26 100%);
+    /* 深色模式下所有卡片一律使用夜間漸層（DESIGN.md 第 5 節），
+       但仍為不同天氣保留些微色偏，避免整片死黑。 */
+    --gradient-clear-day: linear-gradient(140deg, #0b4c86 0%, #06213f 100%);
+    --gradient-cloudy: linear-gradient(140deg, #2b3658 0%, #151b2e 100%);
+    --gradient-partly-cloudy: linear-gradient(140deg, #0d4c63 0%, #06202c 100%);
+    --gradient-thunderstorm: linear-gradient(140deg, #2e1065 0%, #140828 100%);
+    --gradient-fog: linear-gradient(140deg, #33363f 0%, #1a1c22 100%);
+    --gradient-windy: linear-gradient(140deg, #0a4438 0%, #04201b 100%);
+    --gradient-rain: linear-gradient(140deg, #1b2f86 0%, #0c1330 100%);
+    --gradient-night: linear-gradient(140deg, #2e1b5e 0%, #100a24 100%);
+    --gradient-sunset: linear-gradient(140deg, #7a2a10 0%, #2a0f08 100%);
+    --gradient-snow: linear-gradient(140deg, #24486b 0%, #101b2a 100%);
   }
 }
 
@@ -219,6 +244,26 @@ button {
 
 .gradient-cloudy {
   background: var(--gradient-cloudy);
+  color: var(--text-on-weather);
+}
+
+.gradient-partly-cloudy {
+  background: var(--gradient-partly-cloudy);
+  color: var(--text-on-weather);
+}
+
+.gradient-thunderstorm {
+  background: var(--gradient-thunderstorm);
+  color: var(--text-on-weather);
+}
+
+.gradient-fog {
+  background: var(--gradient-fog);
+  color: var(--text-on-weather);
+}
+
+.gradient-windy {
+  background: var(--gradient-windy);
   color: var(--text-on-weather);
 }
 

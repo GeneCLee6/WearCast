@@ -469,7 +469,10 @@
   align-items: stretch;
   gap: 4px;
   border-radius: var(--radius-lg);
-  /* FLIP 動畫由 JS 直接設定 transform/transition，這裡只負責拿起與放下的視覺變化 */
+  /* --drag-y 由 useDragReorder 在拖曳時寫入，讓卡片實際跟著指標移動。
+     放手時把它歸零，卡片就會沿著這條 transition 滑回自己的格子。
+     FLIP 動畫（其他卡片讓位）則由 JS 直接設定 inline transform，會暫時蓋過這裡。 */
+  transform: translateY(var(--drag-y, 0px));
   transition:
     transform var(--duration-base) var(--ease-spring),
     box-shadow var(--duration-base) var(--ease-out);
@@ -482,11 +485,22 @@
 
 /* 拿起：放大 + 微傾 + 抬升陰影，明確表示「這張卡片離開了清單平面」 */
 .city-row--dragging {
-  transform: scale(1.03) rotate(-1.1deg);
+  /* 跟隨位移 + 拿起的放大微傾疊在同一個 transform 上。
+     拖曳中必須關掉 transition，否則卡片會慢半拍追不上游標。 */
+  transform: translateY(var(--drag-y, 0px)) scale(1.03) rotate(-1.1deg);
+  transition: none;
   box-shadow: var(--shadow-lift);
-  z-index: 5;
+  z-index: 20;
   position: relative;
   cursor: grabbing;
+  /* 拖曳中的卡片不該攔截指標事件，落點判斷才不會被自己擋住 */
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* 拖曳中，把手仍需接收 pointer 事件（它持有 pointer capture） */
+.city-row--dragging .city-row__handle {
+  pointer-events: auto;
 }
 
 .city-row--dragging .city-card {
@@ -1169,8 +1183,13 @@
 
 /* 使用者要求減少動態時，關閉所有「拿起/放下」的變形效果（index.css 已全域關閉轉場） */
 @media (prefers-reduced-motion: reduce) {
+  /* 減少動態：不放大、不傾斜，但「跟著指標走」是拖曳的功能本身而非裝飾，必須保留 */
   .city-row--dragging {
-    transform: none;
+    transform: translateY(var(--drag-y, 0px));
+  }
+
+  .city-row {
+    transition: none;
   }
 
   .city-row--landed .city-card,

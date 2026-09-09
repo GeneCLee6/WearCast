@@ -98,14 +98,21 @@ export function conditionGradientClass(condition: WeatherCondition): string {
       return 'gradient-night';
     case 'light-rain':
     case 'heavy-rain':
-    case 'thunderstorm':
       return 'gradient-rain';
+    // 雷雨與一般降雨分開：兩者的體感與該做的準備完全不同，卡片顏色不該一樣
+    case 'thunderstorm':
+      return 'gradient-thunderstorm';
     case 'snow':
       return 'gradient-snow';
+    // 「多雲時晴」是最常出現的天氣，若和陰天共用同一個灰色漸層，
+    // 整個 App 大多數時候看起來都一樣。給它自己的色調才有辨識度。
     case 'partly-cloudy':
-    case 'cloudy':
+      return 'gradient-partly-cloudy';
     case 'fog':
+      return 'gradient-fog';
     case 'windy':
+      return 'gradient-windy';
+    case 'cloudy':
     case 'unknown':
     default:
       return 'gradient-cloudy';

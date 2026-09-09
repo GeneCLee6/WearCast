@@ -26,38 +26,60 @@ const check = (name, fg, bg, need = 4.5) => {
 
 console.log('=== Light mode ===');
 check('text-primary on surface-raised', '#0F172A', '#FFFFFF');
-check('text-primary on surface-base', '#0F172A', '#F2F5F9');
+check('text-primary on surface-base', '#0F172A', '#EEF3FB');
 check('text-secondary on surface-raised', '#475569', '#FFFFFF');
 check('text-muted on surface-raised', '#5B6878', '#FFFFFF');
-check('text-muted on surface-base', '#5B6878', '#F2F5F9');
-check('accent on surface-raised', '#0369A1', '#FFFFFF');
-check('accent-contrast on accent', '#FFFFFF', '#0369A1');
+check('text-muted on surface-base', '#5B6878', '#EEF3FB');
+check('accent on surface-raised', '#0B6FCE', '#FFFFFF');
+check('accent-contrast on accent', '#FFFFFF', '#0B6FCE');
+check('accent-warm on surface-raised', '#C2410C', '#FFFFFF');
 check('danger on surface-raised', '#B42318', '#FFFFFF');
 
 console.log('\n=== Dark mode ===');
-check('text-primary on surface-raised', '#E8EEF9', '#141C2E');
-check('text-primary on surface-base', '#E8EEF9', '#0B1220');
-check('text-secondary on surface-raised', '#A7B4CC', '#141C2E');
-check('text-muted on surface-raised', '#8593AE', '#141C2E');
-check('accent on surface-raised', '#56B6F5', '#141C2E');
-check('accent-contrast on accent', '#06121F', '#56B6F5');
-check('danger on surface-raised', '#FF9C8F', '#141C2E');
+check('text-primary on surface-raised', '#E8EEF9', '#141B2F');
+check('text-primary on surface-base', '#E8EEF9', '#080C18');
+check('text-secondary on surface-raised', '#A7B4CC', '#141B2F');
+check('text-muted on surface-raised', '#8593AE', '#141B2F');
+check('accent on surface-raised', '#4FB0FF', '#141B2F');
+check('accent-contrast on accent', '#06121F', '#4FB0FF');
+check('accent-warm on surface-raised', '#FB923C', '#141B2F');
+check('danger on surface-raised', '#FF9C8F', '#141B2F');
 
 // 天氣漸層卡片一律使用白色文字，因此漸層「最亮的那一端」才是最危險的地方。
 console.log('\n=== White text on the lightest stop of each weather gradient ===');
 for (const [name, hex] of [
-  ['clear-day (from)', '#1C7CB8'],
-  ['clear-day (to)', '#0F4F80'],
-  ['cloudy (from)', '#61738C'],
-  ['cloudy (to)', '#42536B'],
-  ['rain (from)', '#3A4BA0'],
-  ['rain (to)', '#212C6B'],
-  ['night (from)', '#2C2A4A'],
-  ['night (to)', '#12112B'],
-  ['sunset (from)', '#B35F17'],
-  ['sunset (to)', '#8C420F'],
-  ['snow (from)', '#54718C'],
-  ['snow (to)', '#3B5266'],
+  // Light
+  ['clear-day (from)', '#0077C8'],
+  ['clear-day (to)', '#004E96'],
+  ['cloudy (from)', '#4E6699'],
+  ['cloudy (to)', '#2E3C63'],
+  ['partly-cloudy (from)', '#12718F'],
+  ['partly-cloudy (to)', '#0E4C6E'],
+  ['thunderstorm (from)', '#4C1D95'],
+  ['thunderstorm (to)', '#251046'],
+  ['fog (from)', '#5A5E6B'],
+  ['fog (to)', '#3A3D47'],
+  ['windy (from)', '#0F6B5C'],
+  ['windy (to)', '#08453B'],
+  ['rain (from)', '#1E40AF'],
+  ['rain (to)', '#172554'],
+  ['night (from)', '#3B1E6E'],
+  ['night (to)', '#150B2E'],
+  ['sunset (from)', '#C2410C'],
+  ['sunset (to)', '#7C2D12'],
+  ['snow (from)', '#3E6E96'],
+  ['snow (to)', '#274A6B'],
+  // Dark
+  ['dark clear-day (from)', '#0B4C86'],
+  ['dark cloudy (from)', '#2B3658'],
+  ['dark partly-cloudy (from)', '#0D4C63'],
+  ['dark thunderstorm (from)', '#2E1065'],
+  ['dark fog (from)', '#33363F'],
+  ['dark windy (from)', '#0A4438'],
+  ['dark rain (from)', '#1B2F86'],
+  ['dark night (from)', '#2E1B5E'],
+  ['dark sunset (from)', '#7A2A10'],
+  ['dark snow (from)', '#24486B'],
 ]) {
   check(name, '#FFFFFF', hex);
 }

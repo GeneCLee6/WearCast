@@ -9,6 +9,7 @@
     "typecheck": "tsc -b",
     "icons": "node scripts/generate-icons.mjs",
     "lint": "oxlint",
+    "contrast": "node scripts/check-contrast.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest"
