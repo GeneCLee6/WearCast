@@ -58,9 +58,9 @@ export default defineConfig(({ mode }) => ({
       workbox: { navigateFallbackDenylist: [/^\/api\//] },
       includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'WearCast 晴衣穿搭天氣',
+        name: 'WearCast - Weather, translated into what to wear',
         short_name: 'WearCast',
-        description: '常用城市天氣預報與穿搭建議',
+        description: 'Forecasts for your saved cities, and outfit advice generated from the actual conditions.',
         theme_color: '#0288D1',
         background_color: '#F5F7FA',
         display: 'standalone',
