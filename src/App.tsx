@@ -10,24 +10,28 @@ import { useApiStatusStore } from './application/stores/useApiStatusStore';
 import { strings } from './presentation/strings';
 
 /**
- * App：整頁版面的外框（app shell）與路由。
+ * App: the full-page app shell and the routing.
  *
- * 版面決策（見 DESIGN.md 第 3 節「響應式版面系統」）：
- * 不再把內容鎖在畫面中央的窄欄。改為一個 CSS Grid 的 app shell：
- *   - 寬螢幕（≥1024px）：左側常用城市側欄 + 右側主要內容區，兩者「同時可見」，
- *     點側欄城市即在右側切換，不需要來回進出兩個畫面。
- *   - 窄螢幕（<1024px）：折回原本的單欄堆疊流程（清單 ⇄ 詳細頁二選一顯示），
- *     PWA 的手機體驗完全不退步。是否顯示哪一區由 `data-view` 屬性搭配 media query 決定。
- *   - 版面已預留未來 AI 聊天面板的位置（grid area `chat`，見 ARCHITECTURE.md 第 9 節）：
- *     只要之後在 .app__body 內加入 <aside className="app__chat">，寬螢幕會自動變成三欄，
- *     不需要重寫版面（CSS 用 :has() 偵測）。本次不實作任何 AI 功能。
+ * Layout decision (DESIGN.md section 3, the responsive layout system):
+ * content is no longer locked into a narrow centre column. The shell is a CSS Grid:
+ *   - Wide screens (>=1024px): the saved-city sidebar on the left and the main content on the right,
+ *     both visible at once. Selecting a city in the sidebar swaps the right side - no navigating
+ *     back and forth between two screens.
+ *   - Narrow screens (<1024px): fold back to the original single-column flow, showing either the
+ *     list or the detail view. The PWA phone experience does not regress. Which region shows is
+ *     driven by the `data-view` attribute plus media queries.
+ *   - A slot for the future AI chat panel is already reserved (grid area `chat`, see
+ *     ARCHITECTURE.md section 9). Adding <aside className="app__chat"> inside .app__body later is
+ *     enough to turn wide screens into three columns - CSS detects it with :has(). No AI feature is
+ *     implemented here.
  *
- * 路由決策紀錄（v1.2，取代先前的 useState 切換）：
- * MVP 階段只有兩個畫面，當時用 useState 切換是合理的 KISS 選擇。但 v1.2 起需要
- * 「可分享的城市深層連結」（例如把墨爾本的預報網址直接傳給人、或加到手機主畫面），
- * 而 useState 的畫面切換沒有網址、不能加書籤、重新整理就回到清單頁、瀏覽器上一頁也會直接離開 App。
- * 引入 react-router 之後，側欄＋主內容的雙區版面也才有意義（網址即「目前選中的城市」）。
- * 搭配 vercel.json 的 SPA rewrite，直接輸入 /city/<id> 也能正確載入。
+ * Routing decision record (v1.2, replacing the earlier useState switch):
+ * with only two screens in the MVP, switching on useState was a reasonable KISS choice. From v1.2
+ * the product needs shareable per-city deep links - sending someone the Melbourne forecast URL, or
+ * adding it to a phone home screen - and a useState switch has no URL: nothing to bookmark, a reload
+ * drops back to the list, and the browser back button leaves the app entirely.
+ * react-router also gives the sidebar-plus-main layout its meaning: the URL *is* the selected city.
+ * With the SPA rewrite in vercel.json, entering /city/<id> directly loads correctly too.
  */
 export default function App() {
   const { effectiveTheme, preference, setThemePreference } = useTheme();
@@ -41,12 +45,13 @@ export default function App() {
   const cityMatch = useMatch('/city/:cityId');
   const selectedCityId = cityMatch?.params.cityId ? decodeURIComponent(cityMatch.params.cityId) : null;
 
-  // 啟動時問一次伺服器「有沒有設定天氣 API Key」，用來決定是否顯示設定引導橫幅
+  // Ask the server once at startup whether a weather API key is configured, which decides whether
+  // the setup banner is shown
   useEffect(() => {
     checkApiStatus();
   }, [checkApiStatus]);
 
-  // 未知網址一律導回清單頁，不留白畫面
+  // Unknown URLs fall back to the list rather than a blank screen
   if (location.pathname !== '/' && !cityMatch) {
     return <Navigate to="/" replace />;
   }
@@ -129,9 +134,9 @@ export default function App() {
         </main>
 
         {/*
-          未來的 AI 聊天面板預留位置（ARCHITECTURE.md 第 9 節）：
-          在此加入 <aside className="app__chat"> 即可，寬螢幕版面會自動從兩欄變成三欄。
-          本次不實作任何 AI 功能。
+          Reserved slot for the future AI chat panel (ARCHITECTURE.md section 9):
+          adding <aside className="app__chat"> here is enough for wide screens to go from two
+          columns to three. No AI feature is implemented yet.
         */}
       </div>
     </div>
