@@ -25,7 +25,12 @@ WearCast（晴衣穿搭天氣）：個人使用的天氣 App，核心功能是�
 - **API Key 一律是伺服器端環境變數 `WEATHER_API_KEY`（沒有 `VITE_` 前綴）**，
   由 `api/weather.ts` 的反向代理使用；前端絕不持有金鑰。設定方式見 `README.md` 與 `DEPLOY.md`。
 - 沒有金鑰時可用 `VITE_USE_MOCK_WEATHER=true`（僅開發模式）以假資料驗證畫面。
-- 尚未部署、也尚未用真實金鑰驗證過線上資料；其餘已知限制見 `README.md`「已知限制」段落。
+- 已用真實 OpenWeatherMap 金鑰端到端驗證過（`/api/weather` 代理回傳實際資料，
+  且已確認金鑰字串不存在於 `dist/` 產物中）。**尚未部署到 Vercel**；
+  其餘已知限制見 `README.md`「已知限制」段落。
+- **注意：OpenWeatherMap 免費方案不提供 UV 指數**（`OpenWeatherMapAdapter` 的 `uvIndex` 恆為 `undefined`），
+  因此三條 UV 規則在真實資料下永遠不會觸發，只有 mock 模式看得到。要讓它們生效需要
+  改用 One Call API 3.0（付費）或另接一個提供 UV 的來源。
 - 測試現況：Domain、shared、Data（含兩個 Adapter 與定位）、Presentation 元件、
   以及 `api/` 反向代理與共用骨架都有測試，`tests/` 鏡射 `src/` 的層級結構。
 - 版面為整頁響應式（側欄 + 主內容），斷點與區域定義見 `DESIGN.md` 3.0。
