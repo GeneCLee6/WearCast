@@ -1,23 +1,23 @@
 /*
- * 全域樣式與設計 tokens。
+ * Global styles and design tokens.
  * Design tokens: neutral ramp → semantic tokens → weather theming.
  *
- * 色票、字級與 token 名稱的完整說明見 DESIGN.md 第 1、2 節。
- * 所有對比度都以 scripts/check-contrast.mjs 驗證（`npm run contrast`），
- * 淺色與深色兩套都必須通過 WCAG AA（一般文字 ≥ 4.5:1）。
- * 深色模式不是淺色的反相，而是獨立設計的一套「深夜天空」色調。
+ * Colours, type scale and token names are documented in DESIGN.md sections 1 and 2.
+ * Every contrast pair is verified by scripts/check-contrast.mjs (`npm run contrast`); both light and
+ * dark must pass WCAG AA (4.5:1 for body text).
+ * Dark mode is not an inversion of light mode - it is a separately designed night-sky palette.
  */
 
-/* 自架字型：PWA 離線時 Google Fonts CDN 會失敗，因此字型檔必須跟著 bundle 一起出貨 */
+/* Self-hosted font: a Google Fonts CDN request fails offline, so a PWA must ship the files */
 @import '@fontsource-variable/inter';
 
 :root {
   color-scheme: light;
 
-  /* ---- 中性階（Light）---- */
-  --surface-base: #eef3fb; /* 頁面底色（帶一點藍調，避免純灰的呆板） */
-  --surface-raised: #ffffff; /* 卡片 */
-  --surface-sunken: #e2eaf6; /* 輸入框、進度軌 */
+  /* ---- Neutrals (light) ---- */
+  --surface-base: #eef3fb; /* Page background, faintly blue so it does not read as flat grey */
+  --surface-raised: #ffffff; /* Cards */
+  --surface-sunken: #e2eaf6; /* Inputs and track backgrounds */
   --surface-hover: #e7eefa;
   --border-subtle: #dde5f2;
   --border-strong: #c3d0e4;
@@ -28,37 +28,38 @@
   --text-on-accent: #ffffff;
   --text-on-weather: #ffffff;
 
-  /* ---- 強調色與語意色（Light）---- */
+  /* ---- Accent and semantic colours (light) ---- */
   --accent: #0b6fce;
   --accent-hover: #0857a6;
   --accent-soft: #dceafd;
-  /* 暖色副強調：只用於小面積highlight（溫度、目前時段、落地提示），避免整個介面都是藍的 */
+  /* Warm secondary accent: small highlights only (temperature, current hour, drop confirmation),
+     so the interface is not uniformly blue */
   --accent-warm: #c2410c;
   --accent-warm-soft: #ffe9d9;
   --danger: #b42318;
   --warning-surface: #fff5e6;
   --warning-text: #7a4a00;
 
-  /* ---- 溫度刻度（預報溫度條的漸層，冷 → 熱）---- */
+  /* ---- Temperature scale, the gradient inside forecast range bars (cold to hot) ---- */
   --temp-cold: #2e9be6;
   --temp-mild: #22c08a;
   --temp-warm: #f5a524;
   --temp-hot: #f2542d;
 
-  /* ---- 陰影 ---- */
+  /* ---- Shadows ---- */
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
   --shadow-lift: 0 18px 36px rgba(15, 23, 42, 0.22);
 
-  /* ---- 圓角 ---- */
+  /* ---- Corner radii ---- */
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
   --radius-pill: 999px;
 
-  /* ---- 字型與字級（DESIGN.md 第 2 節）---- */
+  /* ---- Font and type scale (DESIGN.md 2) ---- */
   --font-sans: 'Inter Variable', -apple-system, 'Segoe UI', 'Noto Sans TC', sans-serif;
-  --text-display: 4.25rem; /* 主要當前溫度 */
+  --text-display: 4.25rem; /* The headline current temperature */
   --text-2xl: 1.75rem;
   --text-xl: 1.375rem;
   --text-lg: 1.125rem;
@@ -66,14 +67,15 @@
   --text-sm: 0.8125rem;
   --text-xs: 0.75rem;
 
-  /* ---- 動態 ---- */
+  /* ---- Motion ---- */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --duration-fast: 130ms;
   --duration-base: 220ms;
 
-  /* ---- 天氣狀況主題漸層（DESIGN.md 1.4）----
-     每一段的「最亮端」都已驗證白字對比 ≥ 4.5:1，因此卡片文字一律可用白色。 */
+  /* ---- Weather condition gradients (DESIGN.md 1.1) ----
+     The lightest end of each gradient is verified at 4.5:1 or better against white, so card text is
+     always white. */
   --gradient-clear-day: linear-gradient(140deg, #0077c8 0%, #004e96 100%);
   --gradient-cloudy: linear-gradient(140deg, #4e6699 0%, #2e3c63 100%);
   --gradient-partly-cloudy: linear-gradient(140deg, #12718f 0%, #0e4c6e 100%);
@@ -87,8 +89,8 @@
 }
 
 /*
- * 深色模式：獨立設計的「深夜天空」色調（深藍紫底 + 冷色強調），
- * 不是把淺色反相成灰階（那會讓天氣 App 看起來死氣沉沉）。
+ * Dark mode: a separately designed night-sky palette (deep blue-violet base, cool accents) rather
+ * than a greyscale inversion of light mode, which would leave a weather app looking lifeless.
  */
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -123,8 +125,8 @@
   --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
   --shadow-lift: 0 20px 40px rgba(0, 0, 0, 0.6);
 
-  /* 深色模式下所有卡片一律使用夜間漸層（DESIGN.md 第 5 節），
-     但仍為不同天氣保留些微色偏，避免整片死黑。 */
+  /* In dark mode every card uses the night gradient (DESIGN.md 5), but each condition keeps a
+     slight hue shift so the sidebar is not a wall of identical black. */
   --gradient-clear-day: linear-gradient(140deg, #0b4c86 0%, #06213f 100%);
   --gradient-cloudy: linear-gradient(140deg, #2b3658 0%, #151b2e 100%);
   --gradient-partly-cloudy: linear-gradient(140deg, #0d4c63 0%, #06202c 100%);
@@ -138,10 +140,10 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  /* 這裡的值必須與上方 :root[data-theme='dark'] 完全一致。
-     useTheme 會把解析後的實際主題寫進 data-theme，因此這個區塊實際上只影響
-     「JS 執行前的第一次繪製」（避免跟隨系統深色的使用者看到一閃的亮色）。
-     內容由上方區塊複製而來，改配色時兩邊要一起改。 */
+  /* These values must match :root[data-theme='dark'] above exactly.
+     useTheme writes the resolved theme into data-theme, so this block only affects the first paint
+     before JavaScript runs - it stops a system-dark user seeing a flash of light theme.
+     The contents are copied from the block above; change both together. */
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
@@ -175,8 +177,8 @@
     --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
     --shadow-lift: 0 20px 40px rgba(0, 0, 0, 0.6);
 
-    /* 深色模式下所有卡片一律使用夜間漸層（DESIGN.md 第 5 節），
-       但仍為不同天氣保留些微色偏，避免整片死黑。 */
+    /* In dark mode every card uses the night gradient (DESIGN.md 5), but each condition keeps a
+       slight hue shift so the sidebar is not a wall of identical black. */
     --gradient-clear-day: linear-gradient(140deg, #0b4c86 0%, #06213f 100%);
     --gradient-cloudy: linear-gradient(140deg, #2b3658 0%, #151b2e 100%);
     --gradient-partly-cloudy: linear-gradient(140deg, #0d4c63 0%, #06202c 100%);
@@ -212,8 +214,8 @@ body {
 }
 
 /*
- * 數字一律等寬（tabular-nums）：溫度、濕度、機率會隨資料更新而變動，
- * 比例數字會讓版面左右跳動，等寬數字則穩定不晃。
+ * Tabular numerals everywhere: temperatures, humidity and probabilities change as data refreshes,
+ * and proportional digits make the layout jitter. Fixed-width digits stay still.
  */
 .tnum,
 .temp,
@@ -236,7 +238,8 @@ button {
   border-radius: var(--radius-sm);
 }
 
-/* 天氣狀況主題漸層（DESIGN.md 1.4）。文字一律白色，對比度已於 check-contrast.mjs 驗證。 */
+/* Weather condition gradients (DESIGN.md 1.1). Text is always white; contrast is verified by
+   check-contrast.mjs. */
 .gradient-clear-day {
   background: var(--gradient-clear-day);
   color: var(--text-on-weather);
@@ -287,7 +290,7 @@ button {
   color: var(--text-on-weather);
 }
 
-/* 使用者要求減少動態時，全域關閉動畫與轉場（無障礙必要條件） */
+/* Reduced motion: disable animation and transitions globally - an accessibility requirement */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

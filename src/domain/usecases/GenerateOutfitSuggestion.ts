@@ -2,18 +2,20 @@ import type { OutfitAdviceItem, OutfitSuggestion } from '../entities/OutfitSugge
 import type { WeatherForecast } from '../entities/WeatherForecast';
 
 /**
- * GenerateOutfitSuggestion：純函式邏輯，輸入 WeatherForecast，輸出 OutfitSuggestion。
- * 不依賴任何 I/O（不碰網路、不碰儲存、不碰 UI），是產品的核心賣點（見 PRD.md 3.3 / CLAUDE.md 核心賣點段落）。
+ * GenerateOutfitSuggestion: a pure function from WeatherForecast to OutfitSuggestion.
+ * No I/O of any kind - no network, no storage, no UI. This is the product's core value
+ * (see PRD.md 3.3 and the core selling points in CLAUDE.md).
  *
- * 設計方式：規則清單（strategy list）。每條規則是一個獨立函式：輸入天氣情境、輸出建議或 null。
- * 新增規則只需在 RULES 陣列新增一項，不需要改動既有規則的判斷邏輯（OCP，見 RULES.md 1.2）。
+ * Design: a strategy list. Each rule is an independent function taking the weather context and
+ * returning either advice or null. Adding a rule means adding one entry to the array, never editing
+ * an existing rule's predicate (OCP, see RULES.md 1.2).
  *
- * 文字語言：介面為英文，因此建議文字直接寫英文（見 src/presentation/strings.ts 的說明）。
- * 每條建議都帶有穩定的 `reasonCode`，日後若要多語系，Presentation 層可用 reasonCode 對應
- * 各語言的字串，不需要改動這裡的任何判斷式。
+ * Copy is written in English directly, matching the UI (see src/presentation/strings.ts).
+ * Every item carries a stable `reasonCode`, so a future translation layer can map reason codes to
+ * localised strings in Presentation without touching a single predicate here.
  */
 
-// ---- 判斷門檻值（集中於此，不散落在各規則函式中各自硬編碼，見 RULES.md 第 2 節 DRY）----
+// ---- Thresholds, centralised here rather than hardcoded inside each rule (DRY, RULES.md 2) ----
 const VERY_COLD_TEMP_C = 10;
 const MILD_LOW_C = 15;
 const MILD_HIGH_C = 20;
@@ -22,21 +24,21 @@ const COMFY_HIGH_C = 26;
 const HOT_TEMP_C = 30;
 const HIGH_RAIN_PROBABILITY = 60;
 const LIGHT_RAIN_PROBABILITY = 30;
-const HIGH_WIND_MS = 8; // 約蒲福風級 5 級（清勁風），會明顯感受到風阻
+const HIGH_WIND_MS = 8; // Roughly Beaufort 5 (fresh breeze), where wind resistance becomes obvious
 const HIGH_HUMIDITY = 70;
 const HIGH_UV_INDEX = 7;
 const DAY_NIGHT_DIFF_C = 8;
-// ---- v1.1 新增規則使用的門檻值（見 PRD.md 第 7 節：濕度、日夜溫差、紫外線的規則擴充）----
-const EXTREME_UV_INDEX = 10; // WHO 紫外線指數 11+ 為「極高」，10 起就建議避開正午外出
-const MODERATE_UV_INDEX = 3; // WHO 定義 3–5 為「中量級」，開始需要基本防曬
-const LOW_HUMIDITY = 30; // 低於此值屬乾燥空氣，皮膚/嘴唇容易乾裂
-const VERY_HIGH_HUMIDITY = 85; // 接近飽和，衣物不易乾、體感更悶或更濕冷
-const DAMP_COLD_TEMP_C = 15; // 濕冷體感的溫度上限
-const BIG_DAY_NIGHT_DIFF_C = 12; // 比 DAY_NIGHT_DIFF_C 更極端的溫差
-const WARM_DAY_MAX_C = 28; // 白天偏熱
-const COOL_NIGHT_MIN_C = 18; // 但夜裡明顯轉涼
+// ---- Thresholds for the v1.1 rules (PRD.md 7: humidity, day-night swing, UV) ----
+const EXTREME_UV_INDEX = 10; // WHO rates 11+ as extreme; from 10 it is worth avoiding midday sun
+const MODERATE_UV_INDEX = 3; // WHO rates 3-5 as moderate, where basic sun protection starts
+const LOW_HUMIDITY = 30; // Below this the air is dry enough to chap skin and lips
+const VERY_HIGH_HUMIDITY = 85; // Near saturation: clothes do not dry and the air feels muggy or clammy
+const DAMP_COLD_TEMP_C = 15; // Upper bound for the damp-cold sensation
+const BIG_DAY_NIGHT_DIFF_C = 12; // A more extreme swing than DAY_NIGHT_DIFF_C
+const WARM_DAY_MAX_C = 28; // Warm during the day
+const COOL_NIGHT_MIN_C = 18; // But noticeably cooler after dark
 
-/** 規則運算所需的正規化情境（把 WeatherForecast 攤平成規則好判斷的形狀） */
+/** The normalised context the rules operate on: WeatherForecast flattened into an easy shape */
 export interface OutfitRuleContext {
   temperatureC: number;
   maxTemperatureC?: number;
@@ -64,7 +66,7 @@ export function buildOutfitRuleContext(forecast: WeatherForecast): OutfitRuleCon
   };
 }
 
-// ---- 規則清單：每條規則獨立、互不修改（OCP）----
+// ---- The rules. Each is independent and never modifies another (OCP) ----
 
 const veryColdHeavyCoatRule: OutfitRule = (ctx) => {
   if (ctx.temperatureC >= VERY_COLD_TEMP_C) return null;
@@ -137,12 +139,13 @@ const hotHydrationRule: OutfitRule = (ctx) => {
 };
 
 /**
- * 溫暖但還沒到「熱」的區間（26 < t ≤ 30）。
+ * Warm, but not yet hot (26 < t <= 30).
  *
- * 為什麼需要這條規則：`comfortableDefaultRule` 只涵蓋 20–26，`hotTshirtRule` 只涵蓋 > 30，
- * 中間這段沒有任何溫度規則會觸發。實測真實 API 時，新竹剛好回傳 30.0°C、濕度 60%，
- * 結果整張穿搭卡只顯示 fallback 的「今天沒什麼特別的」——而 27–30°C 明明是需要建議的天氣。
- * 這是規則涵蓋範圍的缺口，不是判斷式錯誤，因此依 OCP 以「新增規則」補齊（見 RULES.md 1.2）。
+ * Why this rule exists: comfortableDefaultRule covers 20-26 and hotTshirtRule covers above 30, so
+ * nothing fired in between. Testing against the real API, Hsinchu returned exactly 30.0 C at 60%
+ * humidity and the whole advice card fell back to "nothing unusual today" - for weather that clearly
+ * warrants advice. That is a coverage gap rather than a faulty predicate, so per OCP it is filled by
+ * adding a rule rather than widening an existing one (RULES.md 1.2).
  */
 const warmDayRule: OutfitRule = (ctx) => {
   if (ctx.temperatureC <= COMFY_HIGH_C || ctx.temperatureC > HOT_TEMP_C) return null;
@@ -186,10 +189,10 @@ const highHumidityBreathableRule: OutfitRule = (ctx) => {
   };
 };
 
-// ---- v1.1 新增規則（PRD.md 第 7 節）----
-// 全部都是「新增」而非修改既有判斷式，符合 OCP（見 RULES.md 1.2、CLAUDE.md 核心賣點第 2 點）。
+// ---- Rules added in v1.1 (PRD.md 7) ----
+// All additions, no existing predicate touched (OCP; RULES.md 1.2 and CLAUDE.md core point 2).
 
-/** 濕度：低溫 + 高濕＝濕冷，體感比乾冷更難受，需要防風防水而非只是厚 */
+/** Humidity: cold plus damp feels worse than dry cold, and needs a windproof shell, not more bulk */
 const dampColdRule: OutfitRule = (ctx) => {
   if (ctx.humidity === undefined || ctx.humidity < VERY_HIGH_HUMIDITY) return null;
   if (ctx.temperatureC > DAMP_COLD_TEMP_C) return null;
@@ -200,7 +203,7 @@ const dampColdRule: OutfitRule = (ctx) => {
   };
 };
 
-/** 濕度：空氣過於乾燥時的皮膚防護提醒 */
+/** Humidity: a skin-protection reminder when the air is very dry */
 const dryAirRule: OutfitRule = (ctx) => {
   if (ctx.humidity === undefined || ctx.humidity >= LOW_HUMIDITY) return null;
   return {
@@ -210,7 +213,7 @@ const dryAirRule: OutfitRule = (ctx) => {
   };
 };
 
-/** 日夜溫差：白天熱、夜裡涼的典型情境，提醒「出門時不冷不代表回家時不冷」 */
+/** Day-night swing: warm out, cool back - comfortable at noon says little about the walk home */
 const warmDayCoolNightRule: OutfitRule = (ctx) => {
   if (ctx.maxTemperatureC === undefined || ctx.minTemperatureC === undefined) return null;
   if (ctx.maxTemperatureC < WARM_DAY_MAX_C || ctx.minTemperatureC > COOL_NIGHT_MIN_C) return null;
@@ -221,7 +224,7 @@ const warmDayCoolNightRule: OutfitRule = (ctx) => {
   };
 };
 
-/** 日夜溫差：溫差極端（超過 12 度）時，提醒別只看當下溫度決定穿著 */
+/** Day-night swing: above 12 degrees, warn against dressing for the current temperature alone */
 const extremeDayNightDiffRule: OutfitRule = (ctx) => {
   if (ctx.maxTemperatureC === undefined || ctx.minTemperatureC === undefined) return null;
   if (ctx.maxTemperatureC - ctx.minTemperatureC <= BIG_DAY_NIGHT_DIFF_C) return null;
@@ -232,7 +235,7 @@ const extremeDayNightDiffRule: OutfitRule = (ctx) => {
   };
 };
 
-/** 紫外線：中量級（3–6）的基本防曬提醒，補上原本只涵蓋「偏高」的缺口 */
+/** UV: basic protection at the moderate band (3-6), which the high-UV rule alone did not cover */
 const moderateUvRule: OutfitRule = (ctx) => {
   if (ctx.uvIndex === undefined) return null;
   if (ctx.uvIndex < MODERATE_UV_INDEX || ctx.uvIndex >= HIGH_UV_INDEX) return null;
@@ -243,7 +246,7 @@ const moderateUvRule: OutfitRule = (ctx) => {
   };
 };
 
-/** 紫外線：極高時不只是防曬，而是應該避開正午時段 */
+/** UV: at the extreme band the advice is to avoid midday sun, not merely to apply sunscreen */
 const extremeUvRule: OutfitRule = (ctx) => {
   if (ctx.uvIndex === undefined || ctx.uvIndex < EXTREME_UV_INDEX) return null;
   return {
@@ -254,7 +257,7 @@ const extremeUvRule: OutfitRule = (ctx) => {
 };
 
 /**
- * 規則清單。新增規則時只需在此陣列新增一項（OCP），不需要修改既有規則。
+ * The rule list. Adding a rule means adding one entry here (OCP); existing rules stay untouched.
  */
 export const OUTFIT_RULES: OutfitRule[] = [
   veryColdHeavyCoatRule,
@@ -267,14 +270,14 @@ export const OUTFIT_RULES: OutfitRule[] = [
   comfortableDefaultRule,
   dayNightDiffLayersRule,
   highHumidityBreathableRule,
-  // ---- v1.1 新增 ----
+  // ---- Added in v1.1 ----
   dampColdRule,
   dryAirRule,
   warmDayCoolNightRule,
   extremeDayNightDiffRule,
   moderateUvRule,
   extremeUvRule,
-  // ---- 實測真實 API 後補齊的涵蓋缺口 ----
+  // ---- Coverage gap found while testing against the real API ----
   warmDayRule,
 ];
 
