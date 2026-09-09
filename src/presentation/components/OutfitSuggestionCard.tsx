@@ -1,10 +1,36 @@
+import {
+  Droplets,
+  Glasses,
+  Layers,
+  Shirt,
+  Sparkles,
+  Sun,
+  ThermometerSnowflake,
+  Umbrella,
+  Wind,
+  type LucideIcon,
+} from 'lucide-react';
 import type { OutfitSuggestion } from '../../domain/entities/OutfitSuggestion';
-import { OUTFIT_ICON_EMOJI } from '../weatherVisuals';
+import { OUTFIT_ICON, type OutfitLucideIcon } from '../weatherVisuals';
+import { strings } from '../strings';
 
 interface OutfitSuggestionCardProps {
   suggestion: OutfitSuggestion | null;
   loading?: boolean;
 }
+
+/** 圖示名稱 → lucide 元件。集中在此，weatherVisuals.ts 才能維持成不 import React 的純資料模組。 */
+const LUCIDE_BY_NAME: Record<OutfitLucideIcon, LucideIcon> = {
+  shirt: Shirt,
+  umbrella: Umbrella,
+  wind: Wind,
+  sun: Sun,
+  droplets: Droplets,
+  glasses: Glasses,
+  layers: Layers,
+  'thermometer-snowflake': ThermometerSnowflake,
+  sparkles: Sparkles,
+};
 
 /**
  * OutfitSuggestionCard：穿搭建議卡片。只負責把已經算好的 OutfitSuggestion 畫出來，
@@ -13,20 +39,35 @@ interface OutfitSuggestionCardProps {
  */
 export function OutfitSuggestionCard({ suggestion, loading }: OutfitSuggestionCardProps) {
   return (
-    <section className="outfit-card">
-      <h3 className="outfit-card__title">今天怎麼穿？</h3>
-      {loading && <p className="outfit-card__empty">分析天氣中…</p>}
-      {!loading && !suggestion && <p className="outfit-card__empty">暫無穿搭建議</p>}
-      {!loading && suggestion && (
-        <ul className="outfit-card__list">
-          {suggestion.items.map((item) => (
-            <li key={item.reasonCode} className="outfit-card__item">
-              <span className="outfit-card__icon" role="img" aria-hidden="true">
-                {OUTFIT_ICON_EMOJI[item.icon]}
-              </span>
-              <span>{item.text}</span>
+    <section className="card outfit">
+      <h3 className="card__title">{strings.outfit.title}</h3>
+
+      {loading && (
+        <ul className="outfit__list" aria-hidden="true">
+          {[0, 1, 2].map((index) => (
+            <li key={index} className="outfit__item outfit__item--skeleton">
+              <span className="skeleton skeleton--icon" />
+              <span className="skeleton skeleton--line" />
             </li>
           ))}
+        </ul>
+      )}
+
+      {!loading && !suggestion && <p className="card__empty">{strings.outfit.empty}</p>}
+
+      {!loading && suggestion && (
+        <ul className="outfit__list">
+          {suggestion.items.map((item) => {
+            const Icon = LUCIDE_BY_NAME[OUTFIT_ICON[item.icon]];
+            return (
+              <li key={item.reasonCode} className="outfit__item">
+                <span className="outfit__icon">
+                  <Icon size={18} aria-hidden="true" />
+                </span>
+                <span className="outfit__text">{item.text}</span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

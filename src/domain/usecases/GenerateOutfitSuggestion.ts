@@ -7,6 +7,10 @@ import type { WeatherForecast } from '../entities/WeatherForecast';
  *
  * 設計方式：規則清單（strategy list）。每條規則是一個獨立函式：輸入天氣情境、輸出建議或 null。
  * 新增規則只需在 RULES 陣列新增一項，不需要改動既有規則的判斷邏輯（OCP，見 RULES.md 1.2）。
+ *
+ * 文字語言：介面為英文，因此建議文字直接寫英文（見 src/presentation/strings.ts 的說明）。
+ * 每條建議都帶有穩定的 `reasonCode`，日後若要多語系，Presentation 層可用 reasonCode 對應
+ * 各語言的字串，不需要改動這裡的任何判斷式。
  */
 
 // ---- 判斷門檻值（集中於此，不散落在各規則函式中各自硬編碼，見 RULES.md 第 2 節 DRY）----
@@ -66,7 +70,7 @@ const veryColdHeavyCoatRule: OutfitRule = (ctx) => {
   if (ctx.temperatureC >= VERY_COLD_TEMP_C) return null;
   return {
     icon: 'heavy-coat',
-    text: '氣溫低於 10°C，建議穿著厚外套保暖',
+    text: 'Below 10°C — wear a heavy coat to stay warm',
     reasonCode: 'very-cold',
   };
 };
@@ -76,7 +80,7 @@ const coldWindyScarfRule: OutfitRule = (ctx) => {
   if (ctx.windSpeedMs === undefined || ctx.windSpeedMs < HIGH_WIND_MS) return null;
   return {
     icon: 'scarf',
-    text: '風速較大且氣溫低，建議加圍巾並選擇防風外套',
+    text: 'Cold and windy — add a scarf and pick a windproof jacket',
     reasonCode: 'cold-and-windy',
   };
 };
@@ -89,7 +93,7 @@ const mildRainyJacketRule: OutfitRule = (ctx) => {
   }
   return {
     icon: 'jacket',
-    text: '氣溫稍涼且降雨機率高，建議穿薄外套',
+    text: 'Cool with a high chance of rain — a light jacket will do',
     reasonCode: 'mild-and-rainy',
   };
 };
@@ -100,7 +104,7 @@ const umbrellaRule: OutfitRule = (ctx) => {
   }
   return {
     icon: 'umbrella',
-    text: `降雨機率達 ${ctx.precipitationProbability}%，記得攜帶雨具`,
+    text: `${ctx.precipitationProbability}% chance of rain — take an umbrella`,
     reasonCode: 'high-rain-probability',
   };
 };
@@ -109,7 +113,7 @@ const hotTshirtRule: OutfitRule = (ctx) => {
   if (ctx.temperatureC <= HOT_TEMP_C) return null;
   return {
     icon: 't-shirt',
-    text: '氣溫偏高，建議穿著短袖透氣衣物',
+    text: 'Hot out — short sleeves and breathable fabrics',
     reasonCode: 'hot',
   };
 };
@@ -118,7 +122,7 @@ const highUvSunscreenRule: OutfitRule = (ctx) => {
   if (ctx.uvIndex === undefined || ctx.uvIndex < HIGH_UV_INDEX) return null;
   return {
     icon: 'sunscreen',
-    text: '紫外線指數偏高，建議擦防曬乳並配戴太陽眼鏡',
+    text: 'High UV — wear sunscreen and sunglasses',
     reasonCode: 'high-uv',
   };
 };
@@ -127,7 +131,7 @@ const hotHydrationRule: OutfitRule = (ctx) => {
   if (ctx.temperatureC <= HOT_TEMP_C) return null;
   return {
     icon: 'water',
-    text: '天氣炎熱，記得多補充水分',
+    text: 'Hot day — keep drinking water',
     reasonCode: 'hot-hydration',
   };
 };
@@ -140,7 +144,7 @@ const comfortableDefaultRule: OutfitRule = (ctx) => {
   if (!lowRainOrUnknown || !lightWindOrUnknown) return null;
   return {
     icon: 'default',
-    text: '氣溫舒適、無雨微風，一般日常穿著即可，不需外套',
+    text: 'Mild, dry and calm — everyday clothes, no jacket needed',
     reasonCode: 'comfortable',
   };
 };
@@ -150,7 +154,7 @@ const dayNightDiffLayersRule: OutfitRule = (ctx) => {
   if (ctx.maxTemperatureC - ctx.minTemperatureC <= DAY_NIGHT_DIFF_C) return null;
   return {
     icon: 'layers',
-    text: '早晚溫差大，建議洋蔥式穿搭，方便隨時增減衣物',
+    text: 'Big day-to-night swing — dress in layers you can shed',
     reasonCode: 'high-day-night-diff',
   };
 };
@@ -160,7 +164,7 @@ const highHumidityBreathableRule: OutfitRule = (ctx) => {
   if (ctx.temperatureC < COMFY_HIGH_C) return null;
   return {
     icon: 'breathable',
-    text: '高溫高濕，建議選擇透氣排汗材質的衣物',
+    text: 'Hot and humid — choose breathable, moisture-wicking fabrics',
     reasonCode: 'high-humidity-hot',
   };
 };
@@ -174,7 +178,7 @@ const dampColdRule: OutfitRule = (ctx) => {
   if (ctx.temperatureC > DAMP_COLD_TEMP_C) return null;
   return {
     icon: 'windbreaker',
-    text: '又濕又冷，建議穿防風防水外套，並避免棉質內搭（濕了不易乾）',
+    text: 'Damp and cold — wear a waterproof shell and skip cotton layers',
     reasonCode: 'damp-cold',
   };
 };
@@ -184,7 +188,7 @@ const dryAirRule: OutfitRule = (ctx) => {
   if (ctx.humidity === undefined || ctx.humidity >= LOW_HUMIDITY) return null;
   return {
     icon: 'water',
-    text: '空氣乾燥，建議加強保濕並隨身攜帶護唇膏',
+    text: 'Dry air — moisturise and keep lip balm handy',
     reasonCode: 'dry-air',
   };
 };
@@ -195,7 +199,7 @@ const warmDayCoolNightRule: OutfitRule = (ctx) => {
   if (ctx.maxTemperatureC < WARM_DAY_MAX_C || ctx.minTemperatureC > COOL_NIGHT_MIN_C) return null;
   return {
     icon: 'jacket',
-    text: '白天熱、入夜轉涼，若會待到晚上建議多帶一件薄外套',
+    text: 'Warm by day, cool after dark — bring a light jacket for the evening',
     reasonCode: 'warm-day-cool-night',
   };
 };
@@ -206,7 +210,7 @@ const extremeDayNightDiffRule: OutfitRule = (ctx) => {
   if (ctx.maxTemperatureC - ctx.minTemperatureC <= BIG_DAY_NIGHT_DIFF_C) return null;
   return {
     icon: 'scarf',
-    text: `今日溫差達 ${Math.round(ctx.maxTemperatureC - ctx.minTemperatureC)}°C，早出晚歸建議多備圍巾或針織外套`,
+    text: `${Math.round(ctx.maxTemperatureC - ctx.minTemperatureC)}°C swing today — pack a scarf or knit if you are out late`,
     reasonCode: 'extreme-day-night-diff',
   };
 };
@@ -217,7 +221,7 @@ const moderateUvRule: OutfitRule = (ctx) => {
   if (ctx.uvIndex < MODERATE_UV_INDEX || ctx.uvIndex >= HIGH_UV_INDEX) return null;
   return {
     icon: 'sunglasses',
-    text: '紫外線中量級，長時間在戶外建議戴帽子或太陽眼鏡',
+    text: 'Moderate UV — a hat or sunglasses if you are outside for long',
     reasonCode: 'moderate-uv',
   };
 };
@@ -227,7 +231,7 @@ const extremeUvRule: OutfitRule = (ctx) => {
   if (ctx.uvIndex === undefined || ctx.uvIndex < EXTREME_UV_INDEX) return null;
   return {
     icon: 'sunscreen',
-    text: '紫外線極強，建議避開正午時段外出，並穿著長袖薄外套遮陽',
+    text: 'Extreme UV — avoid midday sun and cover up with light long sleeves',
     reasonCode: 'extreme-uv',
   };
 };
@@ -257,7 +261,7 @@ export const OUTFIT_RULES: OutfitRule[] = [
 
 const FALLBACK_ITEM: OutfitAdviceItem = {
   icon: 'default',
-  text: '目前天氣條件溫和，依個人習慣穿著即可',
+  text: 'Nothing unusual today — wear whatever you normally would',
   reasonCode: 'fallback',
 };
 

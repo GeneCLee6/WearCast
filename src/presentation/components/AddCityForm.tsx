@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { LocateFixed, Plus, Search } from 'lucide-react';
 import type { City } from '../../domain/entities/City';
 import { reverseGeocode, searchCities } from '../../data/adapters/OpenWeatherMapGeocoding';
 import { createBrowserGeolocationProvider } from '../../data/adapters/BrowserGeolocationProvider';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
+import { strings } from '../strings';
 
 /**
  * AddCityForm：新增城市入口（見 PRD.md 3.1、DESIGN.md 3.1）。
@@ -34,7 +36,7 @@ export function AddCityForm() {
       setStatus(found.length === 0 ? 'empty' : 'idle');
     } catch (err) {
       setStatus('error');
-      setErrorMessage(err instanceof Error ? err.message : '搜尋城市時發生未知錯誤');
+      setErrorMessage(err instanceof Error ? err.message : strings.addCity.unknownSearchError);
     }
   }
 
@@ -51,15 +53,15 @@ export function AddCityForm() {
       const city = await reverseGeocode(latitude, longitude);
       if (!city) {
         setStatus('error');
-        setErrorMessage('找到了你的位置，但查不到對應的城市名稱，請改用搜尋新增');
+        setErrorMessage(strings.addCity.reverseLookupFailed);
         return;
       }
       addCity(city);
       setStatus('idle');
-      setInfoMessage(`已加入目前位置：${city.nameZh}`);
+      setInfoMessage(strings.addCity.addedFromLocation(city.nameEn));
     } catch (err) {
       setStatus('error');
-      setErrorMessage(err instanceof Error ? err.message : '取得目前位置時發生未知錯誤');
+      setErrorMessage(err instanceof Error ? err.message : strings.addCity.unknownLocationError);
     }
   }
 
@@ -69,43 +71,49 @@ export function AddCityForm() {
   }
 
   return (
-    <div className="add-city-form">
-      <form onSubmit={handleSearch} className="add-city-form__row">
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜尋城市名稱，例如 Tokyo"
-          aria-label="搜尋城市名稱"
-          className="add-city-form__input"
-        />
-        <button type="submit" className="add-city-form__submit" disabled={status === 'loading'}>
-          {status === 'loading' ? '搜尋中…' : '搜尋'}
+    <div className="add-city">
+      <form onSubmit={handleSearch} className="add-city__row">
+        <div className="add-city__field">
+          <Search className="add-city__field-icon" size={16} aria-hidden="true" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={strings.addCity.searchPlaceholder}
+            aria-label={strings.addCity.searchLabel}
+            className="add-city__input"
+          />
+        </div>
+        <button type="submit" className="btn btn--primary" disabled={status === 'loading'}>
+          {status === 'loading' ? strings.addCity.searching : strings.addCity.search}
         </button>
       </form>
 
       <button
         type="button"
-        className="add-city-form__locate"
+        className="btn btn--ghost add-city__locate"
         onClick={handleUseCurrentLocation}
         disabled={status === 'locating'}
       >
-        {status === 'locating' ? '定位中…' : '📍 使用目前位置'}
+        <LocateFixed size={16} aria-hidden="true" />
+        {status === 'locating' ? strings.addCity.locating : strings.addCity.useMyLocation}
       </button>
 
-      {status === 'error' && errorMessage && <p className="add-city-form__message add-city-form__message--error">{errorMessage}</p>}
-      {status === 'empty' && <p className="add-city-form__message">查無此城市，請確認名稱是否正確</p>}
-      {infoMessage && <p className="add-city-form__message">{infoMessage}</p>}
+      {status === 'error' && errorMessage && <p className="add-city__message add-city__message--error">{errorMessage}</p>}
+      {status === 'empty' && <p className="add-city__message">{strings.addCity.noResults}</p>}
+      {infoMessage && <p className="add-city__message">{infoMessage}</p>}
 
       {results.length > 0 && (
-        <ul className="add-city-form__results">
+        <ul className="add-city__results">
           {results.map((city) => (
-            <li key={city.id} className="add-city-form__result">
-              <span>
-                {city.nameEn}（{city.countryEn}）
+            <li key={city.id} className="add-city__result">
+              <span className="add-city__result-name">
+                {city.nameEn}
+                <span className="add-city__result-country">{city.countryEn}</span>
               </span>
-              <button type="button" onClick={() => handleAdd(city)}>
-                新增
+              <button type="button" className="btn btn--small" onClick={() => handleAdd(city)}>
+                <Plus size={14} aria-hidden="true" />
+                {strings.addCity.add}
               </button>
             </li>
           ))}

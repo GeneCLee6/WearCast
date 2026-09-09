@@ -1,9 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-// 這兩個 import 加上 .ts 副檔名是為了配合 Vite 未來的 native config loader；
-// 但 api/ 內部彼此的 import 必須維持「不加副檔名」，因為那是 Vercel 打包 function 時的解析方式。
-// 因此建置時仍會看到一則關於 api/ 內部 import 的相容性警告，屬預期行為。
+// api/ 內外一律使用明確的 .ts 副檔名：Vite 未來的 native config loader 要求如此，
+// Vercel 打包 function 時用的 esbuild 也能正確解析明確路徑，兩邊都不會有警告。
 import { API_ROUTES } from './api/_routes.ts'
 import { jsonError, writeApiResult, type ServerEnv } from './api/_serverless.ts'
 

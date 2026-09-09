@@ -62,13 +62,15 @@ describe('溫度單位切換', () => {
             maxTemperatureC: 30,
             minTemperatureC: 10,
             condition: 'clear-day',
-            conditionText: '晴朗',
+            conditionText: 'Clear',
           },
         ]}
       />,
     );
 
-    expect(container.querySelector('.forecast-list__temps')?.textContent).toBe('86°F / 50°F');
+    // 改版後每日預報是「最低 ─ 溫度條 ─ 最高」的一列，不再是單一的 temps 節點
+    expect(container.querySelector('.forecast__temp--min')?.textContent).toBe('50°F'); // 10°C
+    expect(container.querySelector('.forecast__temp--max')?.textContent).toBe('86°F'); // 30°C
   });
 
   it('偏好會寫入 localStorage（與深色模式一致的持久化方式）', () => {

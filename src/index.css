@@ -1,44 +1,167 @@
 /*
- * 全域樣式與設計 tokens（CSS variables）。
- * 色票直接對應 DESIGN.md 第 1 節，Light/Dark 兩組中性色 + 天氣狀況主題漸層。
- * 選用純 CSS（非 CSS Modules/Tailwind）：個人專案不需要額外建置工具，符合 KISS（見 ARCHITECTURE.md 技術棧選型）。
+ * 全域樣式與設計 tokens。
+ * Design tokens: neutral ramp → semantic tokens → weather theming.
+ *
+ * 色票、字級與 token 名稱的完整說明見 DESIGN.md 第 1、2 節。
+ * 所有對比度都以 scripts/check-contrast.mjs 驗證（`npm run contrast`），
+ * 淺色與深色兩套都必須通過 WCAG AA（一般文字 ≥ 4.5:1）。
+ * 深色模式不是淺色的反相，而是獨立設計的一套「深夜天空」色調。
  */
+
+/* 自架字型：PWA 離線時 Google Fonts CDN 會失敗，因此字型檔必須跟著 bundle 一起出貨 */
+@import '@fontsource-variable/inter';
 
 :root {
   color-scheme: light;
 
-  /* Light Mode 中性色（DESIGN.md 1.2） */
-  --color-bg: #f5f7fa;
-  --color-card-bg: #ffffff;
-  --color-text-primary: #1a1d29;
-  --color-text-secondary: #5c6270;
-  --color-border: #e0e4e8;
-  --color-accent: #0288d1;
-  --color-danger: #d84315;
+  /* ---- 中性階（Light）---- */
+  --surface-base: #f2f5f9; /* 頁面底色 */
+  --surface-raised: #ffffff; /* 卡片 */
+  --surface-sunken: #e6ecf4; /* 輸入框、進度軌 */
+  --surface-hover: #eef2f8;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
 
-  --font-family: -apple-system, 'Segoe UI', 'PingFang TC', 'Noto Sans TC', sans-serif;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #5b6878;
+  --text-on-accent: #ffffff;
+  --text-on-weather: #ffffff;
+
+  /* ---- 強調色與語意色（Light）---- */
+  --accent: #0369a1;
+  --accent-hover: #075985;
+  --accent-soft: #e0f2fe;
+  --danger: #b42318;
+  --warning-surface: #fff5e6;
+  --warning-text: #7a4a00;
+
+  /* ---- 溫度刻度（預報溫度條的漸層，冷 → 熱）---- */
+  --temp-cold: #4a90d9;
+  --temp-mild: #4cb782;
+  --temp-warm: #e8a33d;
+  --temp-hot: #dd6b3d;
+
+  /* ---- 陰影 ---- */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lift: 0 18px 36px rgba(15, 23, 42, 0.22);
+
+  /* ---- 圓角 ---- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  /* ---- 字型與字級（DESIGN.md 第 2 節）---- */
+  --font-sans: 'Inter Variable', -apple-system, 'Segoe UI', 'Noto Sans TC', sans-serif;
+  --text-display: 4.25rem; /* 主要當前溫度 */
+  --text-2xl: 1.75rem;
+  --text-xl: 1.375rem;
+  --text-lg: 1.125rem;
+  --text-base: 0.9375rem;
+  --text-sm: 0.8125rem;
+  --text-xs: 0.75rem;
+
+  /* ---- 動態 ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-fast: 130ms;
+  --duration-base: 220ms;
+
+  /* ---- 天氣狀況主題漸層（DESIGN.md 1.4）----
+     每一段的「最亮端」都已驗證白字對比 ≥ 4.5:1，因此卡片文字一律可用白色。 */
+  --gradient-clear-day: linear-gradient(140deg, #1c7cb8 0%, #0f4f80 100%);
+  --gradient-cloudy: linear-gradient(140deg, #61738c 0%, #42536b 100%);
+  --gradient-rain: linear-gradient(140deg, #3a4ba0 0%, #212c6b 100%);
+  --gradient-night: linear-gradient(140deg, #2c2a4a 0%, #12112b 100%);
+  --gradient-sunset: linear-gradient(140deg, #b35f17 0%, #8c420f 100%);
+  --gradient-snow: linear-gradient(140deg, #54718c 0%, #3b5266 100%);
 }
 
+/*
+ * 深色模式：獨立設計的「深夜天空」色調（深藍紫底 + 冷色強調），
+ * 不是把淺色反相成灰階（那會讓天氣 App 看起來死氣沉沉）。
+ */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  /* Dark Mode 中性色（DESIGN.md 1.3） */
-  --color-bg: #12141c;
-  --color-card-bg: #1e212b;
-  --color-text-primary: #f2f3f5;
-  --color-text-secondary: #9aa0ac;
-  --color-border: #2c303c;
-  --color-accent: #4fc3f7;
+
+  --surface-base: #0b1220;
+  --surface-raised: #141c2e;
+  --surface-sunken: #0a101c;
+  --surface-hover: #1b2438;
+  --border-subtle: #24304a;
+  --border-strong: #33415c;
+
+  --text-primary: #e8eef9;
+  --text-secondary: #a7b4cc;
+  --text-muted: #8593ae;
+  --text-on-accent: #06121f;
+
+  --accent: #56b6f5;
+  --accent-hover: #7cc6f8;
+  --accent-soft: #16283f;
+  --danger: #ff9c8f;
+  --warning-surface: #2a2010;
+  --warning-text: #f5cf95;
+
+  --temp-cold: #6aa9e8;
+  --temp-mild: #5cc795;
+  --temp-warm: #f0b45a;
+  --temp-hot: #f08055;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-lift: 0 20px 40px rgba(0, 0, 0, 0.6);
+
+  /* 深色模式下所有卡片一律使用夜間漸層（DESIGN.md 第 5 節），
+     但仍為不同天氣保留些微色偏，避免整片死黑。 */
+  --gradient-clear-day: linear-gradient(140deg, #1d3a5c 0%, #0d1c30 100%);
+  --gradient-cloudy: linear-gradient(140deg, #2a3446 0%, #151c28 100%);
+  --gradient-rain: linear-gradient(140deg, #22305e 0%, #101733 100%);
+  --gradient-night: linear-gradient(140deg, #232145 0%, #0d0c1f 100%);
+  --gradient-sunset: linear-gradient(140deg, #4a2a18 0%, #23140b 100%);
+  --gradient-snow: linear-gradient(140deg, #24344a 0%, #121a26 100%);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --color-bg: #12141c;
-    --color-card-bg: #1e212b;
-    --color-text-primary: #f2f3f5;
-    --color-text-secondary: #9aa0ac;
-    --color-border: #2c303c;
-    --color-accent: #4fc3f7;
+
+    --surface-base: #0b1220;
+    --surface-raised: #141c2e;
+    --surface-sunken: #0a101c;
+    --surface-hover: #1b2438;
+    --border-subtle: #24304a;
+    --border-strong: #33415c;
+
+    --text-primary: #e8eef9;
+    --text-secondary: #a7b4cc;
+    --text-muted: #8593ae;
+    --text-on-accent: #06121f;
+
+    --accent: #56b6f5;
+    --accent-hover: #7cc6f8;
+    --accent-soft: #16283f;
+    --danger: #ff9c8f;
+    --warning-surface: #2a2010;
+    --warning-text: #f5cf95;
+
+    --temp-cold: #6aa9e8;
+    --temp-mild: #5cc795;
+    --temp-warm: #f0b45a;
+    --temp-hot: #f08055;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+    --shadow-lift: 0 20px 40px rgba(0, 0, 0, 0.6);
+
+    --gradient-clear-day: linear-gradient(140deg, #1d3a5c 0%, #0d1c30 100%);
+    --gradient-cloudy: linear-gradient(140deg, #2a3446 0%, #151c28 100%);
+    --gradient-rain: linear-gradient(140deg, #22305e 0%, #101733 100%);
+    --gradient-night: linear-gradient(140deg, #232145 0%, #0d0c1f 100%);
+    --gradient-sunset: linear-gradient(140deg, #4a2a18 0%, #23140b 100%);
+    --gradient-snow: linear-gradient(140deg, #24344a 0%, #121a26 100%);
   }
 }
 
@@ -54,33 +177,79 @@ body,
 
 body {
   margin: 0;
-  font-family: var(--font-family);
-  background: var(--color-bg);
-  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  background: var(--surface-base);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/*
+ * 數字一律等寬（tabular-nums）：溫度、濕度、機率會隨資料更新而變動，
+ * 比例數字會讓版面左右跳動，等寬數字則穩定不晃。
+ */
+.tnum,
+.temp,
+time,
+[data-numeric] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
 }
 
 button {
   font-family: inherit;
+  font-size: inherit;
+  color: inherit;
   cursor: pointer;
 }
 
-/* 天氣狀況主題漸層（DESIGN.md 1.1）。Dark Mode 下卡片一律使用 gradient-night（見 DESIGN.md 5）。 */
+:where(button, a, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 天氣狀況主題漸層（DESIGN.md 1.4）。文字一律白色，對比度已於 check-contrast.mjs 驗證。 */
 .gradient-clear-day {
-  background: linear-gradient(135deg, #4fc3f7, #0288d1);
-  color: #ffffff;
+  background: var(--gradient-clear-day);
+  color: var(--text-on-weather);
 }
 
 .gradient-cloudy {
-  background: linear-gradient(135deg, #b0bec5, #607d8b);
-  color: #ffffff;
+  background: var(--gradient-cloudy);
+  color: var(--text-on-weather);
 }
 
 .gradient-rain {
-  background: linear-gradient(135deg, #3949ab, #1a237e);
-  color: #ffffff;
+  background: var(--gradient-rain);
+  color: var(--text-on-weather);
 }
 
 .gradient-night {
-  background: linear-gradient(135deg, #2c2a4a, #0d0b2b);
-  color: #ffffff;
+  background: var(--gradient-night);
+  color: var(--text-on-weather);
+}
+
+.gradient-sunset {
+  background: var(--gradient-sunset);
+  color: var(--text-on-weather);
+}
+
+.gradient-snow {
+  background: var(--gradient-snow);
+  color: var(--text-on-weather);
+}
+
+/* 使用者要求減少動態時，全域關閉動畫與轉場（無障礙必要條件） */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

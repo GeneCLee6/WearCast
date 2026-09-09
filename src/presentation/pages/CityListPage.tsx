@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo } from 'react';
+import { GripVertical } from 'lucide-react';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
 import { useWeatherStore } from '../../application/stores/useWeatherStore';
 import { CityCard } from '../components/CityCard';
 import { AddCityForm } from '../components/AddCityForm';
 import { useDragReorder } from '../hooks/useDragReorder';
 import type { EffectiveTheme } from '../hooks/useTheme';
+import { strings } from '../strings';
 
 interface CityListPageProps {
   effectiveTheme: EffectiveTheme;
@@ -41,7 +43,7 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
     [cityIds, reorderCities],
   );
 
-  const { orderedIds, draggingId, onHandlePointerDown, onHandleKeyDown, registerItem } = useDragReorder(
+  const { orderedIds, draggingId, landedId, onHandlePointerDown, onHandleKeyDown, registerItem } = useDragReorder(
     cityIds,
     handleReorder,
   );
@@ -58,29 +60,38 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
   }, [cities]);
 
   return (
-    <div className="city-list-page">
+    <div className="city-list">
       <AddCityForm />
-      <p className="city-list-page__hint">按住左側的 ⠿ 可拖曳調整順序（也可用鍵盤 ↑ ↓）</p>
-      <div className="city-list-page__cards">
+
+      <div className="city-list__heading">
+        <h2 className="city-list__title">{strings.cityList.sectionLabel}</h2>
+        <p className="city-list__hint">{strings.cityList.dragHint}</p>
+      </div>
+
+      <div className="city-list__cards">
         {orderedIds.map((cityId) => {
           const city = citiesById.get(cityId);
           if (!city) return null;
+
+          const rowClass = [
+            'city-row',
+            draggingId === city.id ? 'city-row--dragging' : '',
+            landedId === city.id ? 'city-row--landed' : '',
+            selectedCityId === city.id ? 'city-row--selected' : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+
           return (
-            <div
-              key={city.id}
-              ref={(element) => registerItem(city.id, element)}
-              className={`city-row${draggingId === city.id ? ' city-row--dragging' : ''}${
-                selectedCityId === city.id ? ' city-row--selected' : ''
-              }`}
-            >
+            <div key={city.id} ref={(element) => registerItem(city.id, element)} className={rowClass}>
               <button
                 type="button"
                 className="city-row__handle"
-                aria-label={`拖曳調整 ${city.nameZh} 的順序，或用上下方向鍵移動`}
+                aria-label={strings.cityList.dragHandleLabel(city.nameEn)}
                 onPointerDown={(event) => onHandlePointerDown(city.id, event)}
                 onKeyDown={(event) => onHandleKeyDown(city.id, event)}
               >
-                ⠿
+                <GripVertical size={16} aria-hidden="true" />
               </button>
               <CityCard
                 city={city}
@@ -95,6 +106,8 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
           );
         })}
       </div>
+
+      <p className="city-list__footer">{strings.cityList.footerNote}</p>
     </div>
   );
 }

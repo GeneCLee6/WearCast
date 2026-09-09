@@ -11,7 +11,7 @@
  * 檔名以底線開頭：Vercel 不會把 `api/_*.ts` 當成對外端點，只當成被 import 的模組。
  */
 
-import { jsonError, type ApiResult, type ServerEnv } from './_serverless';
+import { jsonError, type ApiResult, type ServerEnv } from './_serverless.ts';
 
 /**
  * 伺服器端環境變數。型別定義在 _serverless.ts（所有路由共用），

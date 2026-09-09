@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { Moon, Sun } from 'lucide-react';
 import './App.css';
 import { CityListPage } from './presentation/pages/CityListPage';
 import { CityDetailPage } from './presentation/pages/CityDetailPage';
 import { useTheme } from './presentation/hooks/useTheme';
 import { useTemperatureUnit } from './presentation/hooks/useTemperatureUnit';
 import { useApiStatusStore } from './application/stores/useApiStatusStore';
+import { strings } from './presentation/strings';
 
 /**
  * App：整頁版面的外框（app shell）與路由。
@@ -52,47 +54,57 @@ export default function App() {
   return (
     <div className="app" data-view={selectedCityId ? 'detail' : 'list'}>
       <header className="app__header">
-        <h1 className="app__title">WearCast 晴衣穿搭天氣</h1>
+        <div className="app__brand">
+          <span className="app__logo" aria-hidden="true">
+            <img src="/favicon.svg" alt="" width={28} height={28} />
+          </span>
+          <span className="app__brand-text">
+            <span className="app__title">{strings.app.title}</span>
+            <span className="app__tagline">{strings.app.tagline}</span>
+          </span>
+        </div>
+
         <div className="app__actions">
           <button
             type="button"
-            className="app__unit-toggle"
+            className="btn btn--icon app__unit-toggle"
             onClick={toggleUnit}
-            aria-label={`切換溫度單位，目前為${unit === 'C' ? '攝氏' : '華氏'}`}
+            aria-label={strings.app.unitToggleLabel(unit)}
           >
-            °{unit}
+            <span className="temp">°{unit}</span>
           </button>
           <button
             type="button"
-            className="app__theme-toggle"
+            className="btn btn--icon"
             onClick={() =>
               setThemePreference(preference === 'dark' ? 'light' : preference === 'light' ? 'system' : 'dark')
             }
-            aria-label="切換深色/淺色模式"
-            title={`目前：${preference === 'system' ? '跟隨系統' : preference === 'dark' ? '深色' : '淺色'}`}
+            aria-label={strings.app.themeToggleLabel}
+            title={strings.app.themeStatus(preference)}
           >
-            {effectiveTheme === 'dark' ? '🌙' : '☀️'}
+            {effectiveTheme === 'dark' ? (
+              <Moon size={17} aria-hidden="true" />
+            ) : (
+              <Sun size={17} aria-hidden="true" />
+            )}
           </button>
         </div>
       </header>
 
       {apiStatus === 'not-configured' && (
-        <div className="app__api-banner" role="alert">
-          尚未設定天氣 API Key：本機請在 <code>.env</code> 設定 <code>WEATHER_API_KEY</code>（注意
-          <strong>沒有</strong> <code>VITE_</code> 前綴，金鑰只留在伺服器端）；部署到 Vercel 則在專案的
-          Environment Variables 設定同名變數。詳見 README.md。
+        <div className="app__banner" role="alert">
+          {strings.banner.notConfigured}
         </div>
       )}
 
       {apiStatus === 'unreachable' && (
-        <div className="app__api-banner" role="alert">
-          找不到天氣服務 <code>/api/weather</code>：請用 <code>npm run dev</code> 或 <code>vercel dev</code> 啟動，
-          單純的靜態檔案伺服器無法提供這個端點（詳見 README.md）。
+        <div className="app__banner" role="alert">
+          {strings.banner.unreachable}
         </div>
       )}
 
       <div className="app__body">
-        <aside className="app__sidebar" aria-label="常用城市清單">
+        <aside className="app__sidebar" aria-label={strings.cityList.sectionLabel}>
           <CityListPage
             effectiveTheme={effectiveTheme}
             selectedCityId={selectedCityId}
@@ -109,13 +121,9 @@ export default function App() {
             />
           ) : (
             <div className="app__empty">
-              <p className="app__empty-title">選一個城市看看</p>
-              <p className="app__empty-hint">
-                從{/* 寬螢幕是左側側欄，窄螢幕是上方清單 */}
-                <span className="app__empty-hint-wide">左側</span>
-                <span className="app__empty-hint-narrow">上方</span>
-                的清單挑一個城市，就會顯示完整的多日預報、詳細數據與今天的穿搭建議。
-              </p>
+              <p className="app__empty-title">{strings.detail.emptyTitle}</p>
+              <p className="app__empty-hint app__empty-hint--wide">{strings.detail.emptyHintWide}</p>
+              <p className="app__empty-hint app__empty-hint--narrow">{strings.detail.emptyHintNarrow}</p>
             </div>
           )}
         </main>

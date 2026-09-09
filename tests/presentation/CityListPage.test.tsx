@@ -7,6 +7,7 @@ import { useWeatherStore, type WeatherEntry } from '../../src/application/stores
 import { createMockWeatherApiClient } from '../../src/data/adapters/MockWeatherApiClient';
 import { generateOutfitSuggestion } from '../../src/domain/usecases/GenerateOutfitSuggestion';
 import { DEFAULT_FAVORITE_CITIES } from '../../src/shared/constants';
+import { strings } from '../../src/presentation/strings';
 
 /**
  * CityListPage 的元件測試：驗證 Presentation 層確實只從 Application 層的 store 取資料，
@@ -36,13 +37,13 @@ describe('CityListPage', () => {
     useWeatherStore.setState({ entries: {}, fetchWeather: realFetchWeather });
   });
 
-  it('渲染預設常用城市（新竹、墨爾本），且順序與 store 一致', async () => {
+  it('渲染預設常用城市（Hsinchu、Melbourne），且順序與 store 一致', async () => {
     useWeatherStore.setState({ entries: await seedSuccessEntries() });
 
     render(<CityListPage effectiveTheme="light" onSelectCity={() => {}} />);
 
-    const cardNames = screen.getAllByText(/^(新竹|墨爾本)$/).map((el) => el.textContent);
-    expect(cardNames).toEqual(['新竹', '墨爾本']);
+    const cardNames = screen.getAllByText(/^(Hsinchu|Melbourne)$/).map((el) => el.textContent);
+    expect(cardNames).toEqual(['Hsinchu', 'Melbourne']);
   });
 
   it('點擊城市卡片會把該城市 id 交給 onSelectCity', async () => {
@@ -50,7 +51,9 @@ describe('CityListPage', () => {
     const selected: string[] = [];
 
     render(<CityListPage effectiveTheme="light" onSelectCity={(id) => selected.push(id)} />);
-    await userEvent.click(screen.getByRole('button', { name: '查看 墨爾本 詳細預報' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: strings.cityList.viewCityLabel(DEFAULT_FAVORITE_CITIES[1].nameEn) }),
+    );
 
     expect(selected).toEqual([DEFAULT_FAVORITE_CITIES[1].id]);
   });
@@ -75,15 +78,13 @@ describe('CityListPage', () => {
       entries: Object.fromEntries(
         DEFAULT_FAVORITE_CITIES.map((city) => [
           city.id,
-          { status: 'error' as const, forecast: null, outfitSuggestion: null, error: '尚未設定天氣 API Key' },
+          { status: 'error' as const, forecast: null, outfitSuggestion: null, error: 'No weather API key configured' },
         ]),
       ),
     });
 
     render(<CityListPage effectiveTheme="light" onSelectCity={() => {}} />);
 
-    expect(screen.getAllByText(/無法取得天氣資料：尚未設定天氣 API Key/)).toHaveLength(
-      DEFAULT_FAVORITE_CITIES.length,
-    );
+    expect(screen.getAllByText(strings.detail.error)).toHaveLength(DEFAULT_FAVORITE_CITIES.length);
   });
 });

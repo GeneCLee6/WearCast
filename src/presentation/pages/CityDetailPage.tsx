@@ -1,14 +1,18 @@
 import { useEffect } from 'react';
+import { AlertTriangle, ArrowLeft, RotateCw } from 'lucide-react';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
 import { useWeatherStore } from '../../application/stores/useWeatherStore';
 import { ForecastList } from '../components/ForecastList';
+import { HourlyStrip } from '../components/HourlyStrip';
+import { ConditionStats } from '../components/ConditionStats';
 import { OutfitSuggestionCard } from '../components/OutfitSuggestionCard';
 import { WeatherIcon } from '../components/WeatherIcon';
 import { formatTemperature } from '../../shared/temperature';
 import { formatRelativeMinutes } from '../../shared/dateFormat';
 import { conditionGradientClass } from '../weatherVisuals';
-import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
 import type { EffectiveTheme } from '../hooks/useTheme';
+import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
+import { strings } from '../strings';
 
 interface CityDetailPageProps {
   cityId: string;
@@ -36,11 +40,12 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
 
   if (!city) {
     return (
-      <div className="city-detail-page">
-        <button type="button" onClick={onBack}>
-          ← 返回
+      <div className="detail">
+        <button type="button" className="btn btn--ghost detail__back" onClick={onBack}>
+          <ArrowLeft size={16} aria-hidden="true" />
+          {strings.detail.back}
         </button>
-        <p>找不到這個城市</p>
+        <p className="card__empty">{strings.detail.error}</p>
       </div>
     );
   }
@@ -52,73 +57,92 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
         ? conditionGradientClass(entry.forecast.current.condition)
         : 'gradient-cloudy';
 
+  const isLoading = entry.status === 'loading' || entry.status === 'idle';
+  const forecast = entry.forecast;
+
   return (
-    <div className="city-detail-page">
-      <button type="button" className="city-detail-page__back" onClick={onBack}>
-        ← 返回城市清單
+    <div className="detail" key={cityId}>
+      <button type="button" className="btn btn--ghost detail__back" onClick={onBack}>
+        <ArrowLeft size={16} aria-hidden="true" />
+        {strings.detail.back}
       </button>
 
-      <div className="city-detail-page__content">
-        <div className={`city-detail-page__header ${gradientClass}`}>
-        <h2 className="city-detail-page__title">
-          {city.nameZh} <span className="city-detail-page__name-en">{city.nameEn}</span>
-        </h2>
-
-        {entry.status === 'loading' && <p>載入中…</p>}
-        {entry.status === 'error' && (
-          <div className="city-detail-page__error">
-            <p>{entry.error ?? '無法取得天氣資料'}</p>
-            <button type="button" onClick={() => fetchWeather(city)}>
-              重試
-            </button>
+      <div className="detail__grid">
+        <section className={`detail__hero ${gradientClass}`}>
+          <div className="detail__place">
+            <h2 className="detail__city">{city.nameEn}</h2>
+            <p className="detail__country">{city.countryEn}</p>
           </div>
-        )}
 
-        {entry.forecast && (
-          <>
-            <div className="city-detail-page__current">
-              <WeatherIcon condition={entry.forecast.current.condition} size={48} />
-              <span className="city-detail-page__temp">
-                {formatTemperature(entry.forecast.current.temperatureC, unit)}
-              </span>
+          {isLoading && !forecast && (
+            <div className="detail__hero-loading" aria-label={strings.detail.loading}>
+              <span className="skeleton skeleton--hero-icon skeleton--on-weather" />
+              <span className="skeleton skeleton--hero-temp skeleton--on-weather" />
             </div>
-            <p className="city-detail-page__desc">{entry.forecast.current.conditionText}</p>
-            {entry.forecast.current.feelsLikeC !== undefined && (
-              <p className="city-detail-page__feels-like">
-                體感 {formatTemperature(entry.forecast.current.feelsLikeC, unit)}
-              </p>
-            )}
-            {entry.status === 'stale' && (
-              <p className="city-detail-page__stale">⚠️ 資料可能非最新{entry.error ? `（${entry.error}）` : ''}</p>
-            )}
-            <p className="city-detail-page__updated">{formatRelativeMinutes(entry.forecast.fetchedAt)}</p>
-          </>
-        )}
-        </div>
+          )}
 
-        {entry.forecast && (
-          <>
-            <section className="city-detail-page__forecast" aria-label="多日預報">
-              <ForecastList daily={entry.forecast.daily} />
-            </section>
+          {entry.status === 'error' && !forecast && (
+            <div className="detail__error">
+              <p>{entry.error ?? strings.detail.error}</p>
+              <button type="button" className="btn btn--on-weather" onClick={() => fetchWeather(city)}>
+                <RotateCw size={15} aria-hidden="true" />
+                {strings.detail.retry}
+              </button>
+            </div>
+          )}
 
-            {/* 寬螢幕時這一欄會移到右側，與預報並排；窄螢幕則接續往下堆疊 */}
-            <aside className="city-detail-page__aside">
-              <div className="city-detail-page__stats">
-                {entry.forecast.current.humidity !== undefined && (
-                  <div className="city-detail-page__stat">💧 濕度 {entry.forecast.current.humidity}%</div>
-                )}
-                {entry.forecast.current.windSpeedMs !== undefined && (
-                  <div className="city-detail-page__stat">
-                    🌬️ 風速 {Math.round(entry.forecast.current.windSpeedMs * 10) / 10} m/s
-                  </div>
-                )}
+          {forecast && (
+            <>
+              <div className="detail__now">
+                <WeatherIcon condition={forecast.current.condition} size={96} decorative />
+                <span className="detail__temp temp">{formatTemperature(forecast.current.temperatureC, unit)}</span>
               </div>
 
-              <OutfitSuggestionCard suggestion={entry.outfitSuggestion} />
-            </aside>
-          </>
+              <p className="detail__condition">{forecast.current.conditionText}</p>
+
+              {forecast.current.feelsLikeC !== undefined && (
+                <p className="detail__feels temp">
+                  {strings.detail.feelsLike} {formatTemperature(forecast.current.feelsLikeC, unit)}
+                </p>
+              )}
+
+              {entry.status === 'stale' && (
+                <p className="detail__stale">
+                  <AlertTriangle size={14} aria-hidden="true" />
+                  {strings.detail.stale}
+                  {entry.error ? ` — ${entry.error}` : ''}
+                </p>
+              )}
+
+              <p className="detail__updated">{formatRelativeMinutes(forecast.fetchedAt)}</p>
+            </>
+          )}
+        </section>
+
+        {forecast && forecast.hourly.length > 0 && (
+          <section className="card detail__hourly">
+            <h3 className="card__title">{strings.today.hourly}</h3>
+            <HourlyStrip hourly={forecast.hourly} />
+          </section>
         )}
+
+        {forecast && (
+          <section className="card detail__forecast">
+            <h3 className="card__title">{strings.forecast.title}</h3>
+            <ForecastList daily={forecast.daily} />
+          </section>
+        )}
+
+        <aside className="detail__aside">
+          {forecast && (
+            <section className="card detail__conditions">
+              <h3 className="card__title">{strings.today.conditions}</h3>
+              <ConditionStats current={forecast.current} />
+            </section>
+          )}
+
+          <OutfitSuggestionCard suggestion={entry.outfitSuggestion} loading={isLoading && !forecast} />
+        </aside>
       </div>
     </div>
   );

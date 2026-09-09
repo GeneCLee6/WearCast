@@ -1,5 +1,5 @@
-import type { ApiRouteHandler } from './_serverless';
-import { handleWeatherProxy } from './_weatherProxy';
+import type { ApiRouteHandler } from './_serverless.ts';
+import { handleWeatherProxy } from './_weatherProxy.ts';
 
 /**
  * 伺服器端路由表。

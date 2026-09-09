@@ -2,6 +2,7 @@ import type { City } from '../../domain/entities/City';
 import type {
   CurrentWeather,
   DailyForecast,
+  HourlyForecast,
   WeatherCondition,
   WeatherForecast,
 } from '../../domain/entities/WeatherForecast';
@@ -44,10 +45,21 @@ interface WeatherApiComCurrent {
   wind_kph: number;
   humidity: number;
   uv?: number;
+  pressure_mb?: number;
+}
+
+interface WeatherApiComHour {
+  time_epoch: number;
+  temp_c: number;
+  is_day: 0 | 1;
+  condition: WeatherApiComCondition;
+  chance_of_rain?: number;
 }
 
 interface WeatherApiComForecastDay {
   date: string;
+  hour?: WeatherApiComHour[];
+  astro?: { sunrise?: string; sunset?: string };
   day: {
     maxtemp_c: number;
     mintemp_c: number;
@@ -108,7 +120,26 @@ function buildCurrentWeather(raw: WeatherApiComCurrent): CurrentWeather {
     isDaytime,
     // current 端點沒有「當下的降雨機率」，只有逐日的機率，明確回傳 undefined（LSP）
     precipitationProbability: undefined,
+    // astro 的日出日落是 "06:42 AM" 這種當地時間字串，與 Domain 要求的 epoch ms 不同型別，
+    // 免費方案也沒有可靠的時區位移可換算，因此明確回傳 undefined 而不是硬湊（LSP）
+    sunrise: undefined,
+    sunset: undefined,
+    pressureHpa: raw.pressure_mb,
   };
+}
+
+/** 取今天剩下的時段 + 明天開頭，湊出未來約 24 小時的逐時預報 */
+function buildHourly(days: WeatherApiComForecastDay[], nowMs: number, count = 8): HourlyForecast[] {
+  return days
+    .flatMap((day) => day.hour ?? [])
+    .map((hour) => ({
+      time: hour.time_epoch * 1000,
+      temperatureC: hour.temp_c,
+      condition: mapWeatherApiComConditionCode(hour.condition.code, hour.is_day === 1),
+      precipitationProbability: hour.chance_of_rain,
+    }))
+    .filter((hour) => hour.time >= nowMs)
+    .slice(0, count);
 }
 
 function buildDailyForecast(raw: WeatherApiComForecastDay): DailyForecast {
@@ -142,11 +173,13 @@ export function createWeatherApiComAdapter(): WeatherApiClient {
         days,
       });
 
+      const nowMs = Date.now();
       return {
         cityId: city.id,
         current: buildCurrentWeather(raw.current),
         daily: raw.forecast.forecastday.slice(0, days).map(buildDailyForecast),
-        fetchedAt: Date.now(),
+        hourly: buildHourly(raw.forecast.forecastday, nowMs),
+        fetchedAt: nowMs,
         isStale: false,
       };
     },

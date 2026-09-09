@@ -2,6 +2,7 @@ import type { City } from '../../domain/entities/City';
 import type {
   CurrentWeather,
   DailyForecast,
+  HourlyForecast,
   WeatherCondition,
   WeatherForecast,
 } from '../../domain/entities/WeatherForecast';
@@ -36,7 +37,7 @@ interface OwmWeatherEntry {
 
 interface OwmCurrentResponse {
   dt: number;
-  main: { temp: number; feels_like: number; humidity: number };
+  main: { temp: number; feels_like: number; humidity: number; pressure?: number };
   weather: OwmWeatherEntry[];
   wind?: { speed: number };
   sys?: { sunrise: number; sunset: number };
@@ -86,7 +87,26 @@ function buildCurrentWeather(raw: OwmCurrentResponse): CurrentWeather {
     // OpenWeatherMap 免費方案不含降雨機率與紫外線指數於 current weather 端點，明確回傳 undefined（LSP）
     precipitationProbability: undefined,
     uvIndex: undefined,
+    sunrise: raw.sys ? raw.sys.sunrise * 1000 : undefined,
+    sunset: raw.sys ? raw.sys.sunset * 1000 : undefined,
+    pressureHpa: raw.main.pressure,
   };
+}
+
+/**
+ * 免費方案的 forecast 端點本身就是「每 3 小時一筆」，直接取前幾筆即為逐時預報。
+ * 取 8 筆＝涵蓋未來約 24 小時。
+ */
+function buildHourly(list: OwmForecastListItem[], count = 8): HourlyForecast[] {
+  return list.slice(0, count).map((item) => {
+    const weather = item.weather[0];
+    return {
+      time: item.dt * 1000,
+      temperatureC: item.main.temp,
+      condition: mapOwmConditionCode(weather.id, weather.icon),
+      precipitationProbability: item.pop === undefined ? undefined : Math.round(item.pop * 100),
+    };
+  });
 }
 
 function groupForecastByDay(list: OwmForecastListItem[]): DailyForecast[] {
@@ -157,6 +177,7 @@ export function createOpenWeatherMapAdapter(): WeatherApiClient {
         cityId: city.id,
         current: buildCurrentWeather(currentRaw),
         daily,
+        hourly: buildHourly(forecastRaw.list),
         fetchedAt: Date.now(),
         isStale: false,
       };

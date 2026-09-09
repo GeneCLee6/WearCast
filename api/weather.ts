@@ -1,5 +1,5 @@
-import { createJsonEndpoint } from './_serverless';
-import { handleWeatherProxy } from './_weatherProxy';
+import { createJsonEndpoint } from './_serverless.ts';
+import { handleWeatherProxy } from './_weatherProxy.ts';
 
 /**
  * /api/weather — Vercel Serverless Function：天氣 API 反向代理的入口。
