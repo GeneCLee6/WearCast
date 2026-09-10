@@ -34,20 +34,32 @@ sections 2 and 3.
   - Colour contrast check: `npm run contrast`
   - Preview the build output: `npm run preview`
   - Regenerate PWA icons: `npm run icons` (only needed after changing `public/favicon.svg`)
-- **API keys are always server-side environment variables — `WEATHER_API_KEY`, with no `VITE_`
-  prefix** — used by the reverse proxy in `api/weather.ts`. The client never holds a key. Setup
-  instructions are in `README.md` and `DEPLOY.md`.
+- **The default weather provider is Open-Meteo, which needs no API key at all.** OpenWeatherMap and
+  WeatherAPI.com remain available via `VITE_WEATHER_PROVIDER`. `WEATHER_API_KEY` is still needed for
+  city search, which runs through OpenWeatherMap's geocoding API regardless of provider - Open-Meteo
+  has no reverse geocoding endpoint, and geocoding is deliberately separate from the weather
+  interface (ISP).
+- **API keys are always server-side environment variables, with no `VITE_` prefix** — used by the
+  reverse proxy in `api/weather.ts`. The client never holds a key. Setup instructions are in
+  `README.md` and `DEPLOY.md`.
 - Without a key, set `VITE_USE_MOCK_WEATHER=true` (development mode only) to render the UI from
   fixtures.
 - Verified end-to-end against the real OpenWeatherMap API locally: the `/api/weather` proxy returns
   live data, and the key string was confirmed absent from the `dist/` bundle. **Not deployed to
   Vercel yet.** Other known limitations are listed in the README.
-- **Note: OpenWeatherMap's free tier does not provide a UV index** (`OpenWeatherMapAdapter` always
-  sets `uvIndex` to `undefined`), so the three UV outfit rules can never fire against real data and
-  only appear in mock mode. Fixing that requires the paid One Call API 3.0 or a second source that
-  supplies UV.
+- The UV outfit rules now fire against live data, because Open-Meteo supplies a UV index.
+  OpenWeatherMap's free tier still does not, so switching back to it silently disables those three
+  rules - `uvIndex` becomes `undefined` and, per the "missing is missing" rule, nothing is invented.
+- **Clock times render in the city's timezone, not the viewer's.** `WeatherForecast.utcOffsetSeconds`
+  carries the offset and `formatClockTime` / `formatHour` honour it. Getting this wrong showed
+  Melbourne's 06:30 sunrise as 04:30 to a viewer in Taipei, which is a core correctness bug for an
+  app built around watching two cities at once.
 - Test coverage: Domain, shared, Data (both adapters plus geolocation), Presentation components, and
   the `api/` reverse proxy and its shared skeleton. `tests/` mirrors the layer structure of `src/`.
+- The forecast drills down three levels: city list -> city -> one day (`/city/<id>/day/<date>`).
+  The day view filters the hourly entries already in the store rather than fetching again, and draws
+  them as a hand-written inline SVG chart (`HourlyChart`). `WeatherForecast.hourly` therefore holds
+  every hour the provider returned, not just the next 24.
 - The layout is full-page responsive (sidebar + main content); breakpoints and regions are defined in
   `DESIGN.md` section 3.0. **Before changing anything in the wide-screen layout, confirm the
   single-column flow below 1024px does not regress** — that is the primary PWA use case.

@@ -81,6 +81,20 @@ export const strings = {
     unavailable: 'Not available',
   },
 
+  day: {
+    back: (city: string) => `Back to ${city}`,
+    chartTitle: 'Temperature through the day',
+    hourByHour: 'Hour by hour',
+    noHourly: 'This provider does not supply hourly data this far ahead.',
+    openLabel: (day: string) => `See ${day} hour by hour`,
+  },
+
+  chart: {
+    label: (low: string, high: string, hours: number) =>
+      `Temperature curve for ${hours} hours, ranging from ${low} to ${high}`,
+    precipitationAxis: 'Chance of rain',
+  },
+
   forecast: {
     title: '7-day forecast',
     empty: 'No multi-day forecast available.',

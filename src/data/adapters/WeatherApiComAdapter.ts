@@ -153,7 +153,7 @@ function buildCurrentWeather(raw: WeatherApiComCurrent): CurrentWeather {
 }
 
 /** Take the rest of today plus the start of tomorrow to assemble roughly 24 hours of hourly data */
-function buildHourly(days: WeatherApiComForecastDay[], nowMs: number, count = 8): HourlyForecast[] {
+function buildHourly(days: WeatherApiComForecastDay[], nowMs: number): HourlyForecast[] {
   return days
     .flatMap((day) => day.hour ?? [])
     .map((hour) => ({
@@ -162,8 +162,7 @@ function buildHourly(days: WeatherApiComForecastDay[], nowMs: number, count = 8)
       condition: mapWeatherApiComConditionCode(hour.condition.code, hour.is_day === 1),
       precipitationProbability: hour.chance_of_rain,
     }))
-    .filter((hour) => hour.time >= nowMs)
-    .slice(0, count);
+    .filter((hour) => hour.time >= nowMs);
 }
 
 function buildDailyForecast(raw: WeatherApiComForecastDay): DailyForecast {

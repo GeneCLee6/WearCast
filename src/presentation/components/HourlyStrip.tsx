@@ -24,14 +24,22 @@ interface HourlyStripProps {
  * A provider without hourly data returns an empty array, and this whole section is then hidden
  * rather than filled with invented entries.
  */
+/**
+ * How many entries the strip shows. The Domain now carries every available hour so the day
+ * drill-down can slice by date, which makes "how much fits in a strip" a presentation decision
+ * rather than a data one.
+ */
+const STRIP_ENTRIES = 24;
+
 export function HourlyStrip({ hourly, now, utcOffsetSeconds }: HourlyStripProps) {
   const unit = useTemperatureUnit((s) => s.unit);
 
   if (hourly.length === 0) return null;
+  const visible = hourly.slice(0, STRIP_ENTRIES);
 
   return (
     <ol className="hourly">
-      {hourly.map((hour, index) => (
+      {visible.map((hour, index) => (
         <li key={hour.time} className={`hourly__item${index === 0 ? ' hourly__item--now' : ''}`}>
           <span className="hourly__time" data-numeric>
             {formatHour(hour.time, now, utcOffsetSeconds)}

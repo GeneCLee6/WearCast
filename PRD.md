@@ -129,7 +129,10 @@ Rule-based logic (not AI generation) turning weather data into concrete advice.
 3. **v1.2**: Celsius/Fahrenheit toggle, a second provider adapter (proving the architecture really is
    replaceable), shareable per-city deep links via react-router, and the full-page responsive layout
    (sidebar plus main content, see `DESIGN.md` 3.0).
-4. **v2 (planned, not started)**: the AI chat and search agent - see section 8.
+4. **v1.3**: Open-Meteo as the default provider (hourly data, UV, longer forecast, no API key),
+   clock times rendered in each city's timezone, and a three-level forecast drill-down with an
+   hourly temperature chart.
+5. **v2 (planned, not started)**: the AI chat and search agent - see section 8.
 
 ## 8. v2 plan: AI chat and search agent
 

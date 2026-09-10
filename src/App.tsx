@@ -43,7 +43,10 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const cityMatch = useMatch('/city/:cityId');
-  const selectedCityId = cityMatch?.params.cityId ? decodeURIComponent(cityMatch.params.cityId) : null;
+  const dayMatch = useMatch('/city/:cityId/day/:date');
+  const activeCityParam = dayMatch?.params.cityId ?? cityMatch?.params.cityId;
+  const selectedCityId = activeCityParam ? decodeURIComponent(activeCityParam) : null;
+  const selectedDate = dayMatch?.params.date ?? null;
 
   // Ask the server once at startup whether a weather API key is configured, which decides whether
   // the setup banner is shown
@@ -52,7 +55,7 @@ export default function App() {
   }, [checkApiStatus]);
 
   // Unknown URLs fall back to the list rather than a blank screen
-  if (location.pathname !== '/' && !cityMatch) {
+  if (location.pathname !== '/' && !cityMatch && !dayMatch) {
     return <Navigate to="/" replace />;
   }
 
@@ -123,6 +126,9 @@ export default function App() {
               cityId={selectedCityId}
               effectiveTheme={effectiveTheme}
               onBack={() => navigate('/')}
+              selectedDate={selectedDate}
+              onSelectDay={(date) => navigate(`/city/${encodeURIComponent(selectedCityId)}/day/${date}`)}
+              onBackToCity={() => navigate(`/city/${encodeURIComponent(selectedCityId)}`)}
             />
           ) : (
             <div className="app__empty">

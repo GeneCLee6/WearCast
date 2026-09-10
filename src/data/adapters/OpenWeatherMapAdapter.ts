@@ -106,8 +106,8 @@ function buildCurrentWeather(raw: OwmCurrentResponse): CurrentWeather {
  * The free forecast endpoint is natively one entry per three hours, so the first few entries are
  * already an hourly forecast. Eight entries covers roughly the next 24 hours.
  */
-function buildHourly(list: OwmForecastListItem[], count = 8): HourlyForecast[] {
-  return list.slice(0, count).map((item) => {
+function buildHourly(list: OwmForecastListItem[]): HourlyForecast[] {
+  return list.map((item) => {
     const weather = item.weather[0];
     return {
       time: item.dt * 1000,
