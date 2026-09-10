@@ -89,7 +89,14 @@ export interface WeatherForecast {
   /** Multi-day forecast including today, sorted by date ascending */
   daily: DailyForecast[];
   /**
-   * Roughly the next day of hourly entries, sorted ascending.
+   * Every hourly entry from the current hour onwards that the provider supplied, sorted ascending.
+   *
+   * This is deliberately not trimmed to the next 24 hours. The day drill-down needs the hours that
+   * belong to a chosen day, which may be several days out, and the data has already been fetched -
+   * re-requesting per day would spend quota to re-download bytes we already hold.
+   *
+   * How far it reaches is a property of the provider: Open-Meteo returns a week or more of true
+   * hourly data, OpenWeatherMap's free tier only three-hourly slots, WeatherAPI.com three days.
    * A vendor without hourly data returns an empty array rather than omitting the field or inventing
    * entries, so every adapter's return shape stays identical (LSP, see RULES.md 1.3).
    */

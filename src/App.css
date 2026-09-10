@@ -1205,3 +1205,168 @@
     animation: none;
   }
 }
+
+/* ============================================================
+   Day drill-down: one day's hours, reached from the forecast list
+   ============================================================ */
+
+/*
+ * The row is a grid of content, so the "open this day" control is an absolutely positioned overlay
+ * covering the whole row rather than another grid cell. That gives a large touch target and keeps
+ * the row readable as one object, while still being a real button for keyboard and screen readers.
+ */
+.forecast__row {
+  position: relative;
+}
+
+.forecast__open {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.forecast__open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/*
+ * The day view's back button returns to the city, not to the list, so unlike .detail__back it stays
+ * visible on wide screens - there is nowhere else to go back to.
+ */
+.day-detail__back {
+  align-self: flex-start;
+}
+
+.day-detail__chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.day-detail__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.day-detail__legend-swatch {
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--temp-cold);
+  opacity: 0.55;
+}
+
+.day-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.day-detail__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.day-detail__title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.day-detail__date {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.day-detail__summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.day-detail__range {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.day-detail__low {
+  font-size: var(--text-lg);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.day-detail__condition {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--text-secondary);
+}
+
+/* ---- The SVG chart ---- */
+
+/*
+ * A fixed viewBox scaled by CSS: responsive with no measurement, no resize listener and no layout
+ * effect, and text stays undistorted because the aspect ratio is preserved.
+ */
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart__line {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart__dot {
+  fill: var(--surface-raised);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.chart__temp {
+  fill: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__time,
+.chart__axis-note {
+  fill: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__axis-note {
+  text-anchor: start;
+}
+
+.chart__bar {
+  fill: var(--temp-cold);
+  opacity: 0.55;
+}

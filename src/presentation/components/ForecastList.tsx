@@ -9,6 +9,11 @@ import { temperatureScaleVar } from '../weatherVisuals';
 
 interface ForecastListProps {
   daily: DailyForecast[];
+  /**
+   * Opens the day drill-down. Optional: when absent the rows render as plain list items, which keeps
+   * the component usable anywhere a day is not clickable.
+   */
+  onSelectDay?: (date: string) => void;
 }
 
 /**
@@ -22,7 +27,7 @@ interface ForecastListProps {
  * Bar positions are computed against the whole week's minimum and maximum, so rows are directly
  * comparable with each other.
  */
-export function ForecastList({ daily }: ForecastListProps) {
+export function ForecastList({ daily, onSelectDay }: ForecastListProps) {
   const unit = useTemperatureUnit((s) => s.unit);
 
   if (daily.length === 0) {
@@ -42,6 +47,19 @@ export function ForecastList({ daily }: ForecastListProps) {
 
         return (
           <li key={day.date} className="forecast__row">
+            {/*
+              The whole row is the target rather than a small chevron: it is a large, obvious hit
+              area on touch, and it keeps the row readable as one thing rather than content plus a
+              control. When no handler is supplied the button simply is not rendered.
+            */}
+            {onSelectDay && (
+              <button
+                type="button"
+                className="forecast__open"
+                onClick={() => onSelectDay(day.date)}
+                aria-label={strings.day.openLabel(`${formatWeekday(day.date)} ${formatMonthDay(day.date)}`)}
+              />
+            )}
             <div className="forecast__day">
               <span className="forecast__weekday">{formatWeekday(day.date)}</span>
               <span className="forecast__date" data-numeric>

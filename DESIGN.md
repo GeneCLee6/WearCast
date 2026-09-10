@@ -186,6 +186,30 @@ single-column flow. WearCast is a PWA and the phone remains the primary context.
 - The card uses a neutral surface (light `#FFFFFF`, dark `#141B2F`) with accent-coloured icons, so it
   never competes with the weather gradients.
 
+### 3.4 Day drill-down and the hourly chart
+
+Tapping a row in the seven-day forecast opens that day at `/city/<id>/day/<date>`. The whole row is
+the target rather than a small chevron: it is a large hit area on touch, and it keeps the row
+readable as one object instead of content plus a control.
+
+The day view shows the temperature curve for that day as **inline SVG**, hand-written rather than
+charted by a library. The data is one series plus a row of precipitation bars, and every colour has
+to come from the design tokens to work in both themes - a charting library would add roughly a
+hundred kilobytes to a PWA bundle and then need overriding to match those tokens anyway.
+
+- The `viewBox` is fixed at 720x240 and the element scales with CSS, so the chart is responsive with
+  no measurement, no resize listener and no layout effect. Text stays undistorted because the aspect
+  ratio is preserved.
+- The curve is a cubic path whose control points sit at the horizontal midpoint of each segment.
+  That prevents overshoot past a local minimum or maximum, which matters because an overshoot would
+  draw a temperature the forecast never predicted.
+- Temperature and time are labelled every third point, so 24 hours does not become 24 overlapping
+  labels.
+- Precipitation bars are drawn only where a probability exists and is above zero. An undefined
+  probability is not zero, and a zero-height bar would assert a forecast the provider never made.
+- The precipitation legend sits in the card heading rather than inside the SVG, where it collided
+  with the hour labels.
+
 ## 4. Icons
 
 Two icon sets, both open source, chosen so nothing has to be drawn by hand (per the KISS section of

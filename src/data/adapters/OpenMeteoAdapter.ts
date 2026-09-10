@@ -71,9 +71,6 @@ interface OpenMeteoResponse {
   };
 }
 
-/** How many hourly entries to keep, counting from the current hour. */
-const HOURLY_ENTRIES = 24;
-
 /**
  * Turn one of Open-Meteo's local ISO strings into an epoch timestamp.
  *
@@ -181,9 +178,10 @@ function buildCurrent(data: OpenMeteoResponse, now: number): CurrentWeather {
 }
 
 /**
- * Take the next HOURLY_ENTRIES hours starting from now.
- * The API returns whole days from midnight local time, so the earlier part of today has already
- * passed and would be misleading to show.
+ * Keep every hour from the current one onwards.
+ * The API returns whole days starting at local midnight, so the part of today that has already
+ * happened is dropped - it would be misleading to present it as a forecast. Everything after that
+ * is kept, because the day drill-down needs hours that may be several days out.
  */
 function buildHourly(data: OpenMeteoResponse, now: number): HourlyForecast[] {
   const hourly = data.hourly;
@@ -201,7 +199,7 @@ function buildHourly(data: OpenMeteoResponse, now: number): HourlyForecast[] {
     0,
     entries.findIndex((entry) => entry.time + 60 * 60 * 1000 > now),
   );
-  return entries.slice(startIndex, startIndex + HOURLY_ENTRIES);
+  return entries.slice(startIndex);
 }
 
 function buildDaily(data: OpenMeteoResponse): DailyForecast[] {

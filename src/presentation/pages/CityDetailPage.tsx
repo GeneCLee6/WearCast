@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowLeft, RotateCw } from 'lucide-react';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
 import { useWeatherStore } from '../../application/stores/useWeatherStore';
 import { ForecastList } from '../components/ForecastList';
+import { DayDetailPage } from './DayDetailPage';
 import { HourlyStrip } from '../components/HourlyStrip';
 import { ConditionStats } from '../components/ConditionStats';
 import { OutfitSuggestionCard } from '../components/OutfitSuggestionCard';
@@ -18,12 +19,25 @@ interface CityDetailPageProps {
   cityId: string;
   effectiveTheme: EffectiveTheme;
   onBack: () => void;
+  /** ISO date when the day drill-down is open; null shows the city view */
+  selectedDate?: string | null;
+  /** Open a day from the forecast list */
+  onSelectDay?: (date: string) => void;
+  /** Leave the day view and return to this city */
+  onBackToCity?: () => void;
 }
 
 /**
  * CityDetailPage: the full forecast for one city (PRD.md 3.2, DESIGN.md 3.2).
  */
-export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPageProps) {
+export function CityDetailPage({
+  cityId,
+  effectiveTheme,
+  onBack,
+  selectedDate = null,
+  onSelectDay,
+  onBackToCity,
+}: CityDetailPageProps) {
   const city = useFavoriteCitiesStore((s) => s.cities.find((c) => c.id === cityId));
   const entry = useWeatherStore((s) => s.getEntry(cityId));
   const fetchWeather = useWeatherStore((s) => s.fetchWeather);
@@ -60,6 +74,19 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
 
   const isLoading = entry.status === 'loading' || entry.status === 'idle';
   const forecast = entry.forecast;
+
+  // The day view reuses this page's already-loaded forecast rather than fetching again, which is why
+  // it is rendered from here instead of being routed to independently.
+  if (selectedDate && forecast) {
+    return (
+      <DayDetailPage
+        city={city}
+        forecast={forecast}
+        date={selectedDate}
+        onBack={onBackToCity ?? onBack}
+      />
+    );
+  }
 
   return (
     <div className="detail" key={cityId}>
@@ -134,7 +161,7 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
         {forecast && (
           <section className="card detail__forecast">
             <h3 className="card__title">{strings.forecast.title}</h3>
-            <ForecastList daily={forecast.daily} />
+            <ForecastList daily={forecast.daily} onSelectDay={onSelectDay} />
           </section>
         )}
 
