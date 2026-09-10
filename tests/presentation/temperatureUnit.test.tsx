@@ -9,8 +9,9 @@ import { DEFAULT_FAVORITE_CITIES } from '../../src/shared/constants';
 import type { WeatherEntry } from '../../src/application/stores/useWeatherStore';
 
 /**
- * 攝氏/華氏切換（PRD.md 3.5、第 7 節 v1.2）。
- * 重點：Domain 一律以攝氏保存，只有畫面呈現時才換算，且偏好會像深色模式一樣被持久化。
+ * The Celsius/Fahrenheit toggle (PRD.md 3.5 and v1.2 in section 7).
+ * The point: the Domain stores Celsius throughout, conversion happens only at render time, and the
+ * preference persists the same way the theme does.
  */
 
 const city = DEFAULT_FAVORITE_CITIES[0];
@@ -19,7 +20,7 @@ const entry: WeatherEntry = {
   status: 'success',
   forecast: {
     cityId: city.id,
-    current: { observedAt: 0, temperatureC: 20, condition: 'clear-day', conditionText: '晴朗', isDaytime: true },
+    current: { observedAt: 0, temperatureC: 20, condition: 'clear-day', conditionText: 'Clear', isDaytime: true },
     daily: [],
     fetchedAt: 0,
     isStale: false,
@@ -28,20 +29,20 @@ const entry: WeatherEntry = {
   error: null,
 };
 
-describe('溫度單位切換', () => {
+describe('temperature unit toggle', () => {
   beforeEach(() => {
     window.localStorage.clear();
     act(() => useTemperatureUnit.getState().setUnit('C'));
   });
 
-  it('預設為攝氏', () => {
+  it('defaults to Celsius', () => {
     render(
       <CityCard city={city} entry={entry} effectiveTheme="light" onSelect={vi.fn()} onRemove={vi.fn()} canRemove />,
     );
     expect(screen.getByText('20°C')).toBeInTheDocument();
   });
 
-  it('切換到華氏後，城市卡片顯示換算後的溫度', () => {
+  it('city cards show the converted temperature after switching to Fahrenheit', () => {
     render(
       <CityCard city={city} entry={entry} effectiveTheme="light" onSelect={vi.fn()} onRemove={vi.fn()} canRemove />,
     );
@@ -51,7 +52,7 @@ describe('溫度單位切換', () => {
     expect(screen.getByText('68°F')).toBeInTheDocument(); // 20°C = 68°F
   });
 
-  it('多日預報列表也跟著切換單位', () => {
+  it('the multi-day forecast switches units too', () => {
     act(() => useTemperatureUnit.getState().setUnit('F'));
 
     const { container } = render(
@@ -68,12 +69,12 @@ describe('溫度單位切換', () => {
       />,
     );
 
-    // 改版後每日預報是「最低 ─ 溫度條 ─ 最高」的一列，不再是單一的 temps 節點
+    // Since the redesign each day is a low / range bar / high row rather than one combined node
     expect(container.querySelector('.forecast__temp--min')?.textContent).toBe('50°F'); // 10°C
     expect(container.querySelector('.forecast__temp--max')?.textContent).toBe('86°F'); // 30°C
   });
 
-  it('偏好會寫入 localStorage（與深色模式一致的持久化方式）', () => {
+  it('persists the preference to localStorage, the same way the theme does', () => {
     act(() => useTemperatureUnit.getState().setUnit('F'));
     expect(window.localStorage.getItem(STORAGE_KEYS.temperatureUnit)).toBe('F');
 

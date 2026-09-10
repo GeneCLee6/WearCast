@@ -15,7 +15,7 @@ function createInMemoryRepository(initial = DEFAULT_FAVORITE_CITIES): FavoriteCi
 }
 
 describe('ManageFavoriteCities', () => {
-  it('list 依 sortOrder 排序回傳城市', () => {
+  it('list returns cities ordered by sortOrder', () => {
     const repo = createInMemoryRepository();
     const manager = createManageFavoriteCities(repo);
     const cities = manager.list();
@@ -23,7 +23,7 @@ describe('ManageFavoriteCities', () => {
     expect(cities[1].nameEn).toBe('Melbourne');
   });
 
-  it('刪除城市直到只剩一個時，不可再刪除（核心賣點：清單至少保留 1 個城市）', () => {
+  it('refuses to remove the last remaining city (a core rule: the list never empties)', () => {
     const repo = createInMemoryRepository();
     const manager = createManageFavoriteCities(repo);
 
@@ -35,7 +35,7 @@ describe('ManageFavoriteCities', () => {
     expect(afterSecondAttempt[0].id).toBe(afterFirstRemoval[0].id);
   });
 
-  it('新增城市會附加到清單尾端且不重複加入相同 id', () => {
+  it('appends a new city and never adds the same id twice', () => {
     const repo = createInMemoryRepository();
     const manager = createManageFavoriteCities(repo);
 
@@ -92,7 +92,7 @@ describe('ManageFavoriteCities', () => {
     expect(manager.add(melbourneFlorida)).toHaveLength(DEFAULT_FAVORITE_CITIES.length + 1);
   });
 
-  it('reorder 依傳入的 id 順序重新排序 sortOrder', () => {
+  it('reorder rewrites sortOrder to match the id order it is given', () => {
     const repo = createInMemoryRepository();
     const manager = createManageFavoriteCities(repo);
     const [hsinchu, melbourne] = DEFAULT_FAVORITE_CITIES;

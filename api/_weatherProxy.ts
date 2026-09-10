@@ -1,56 +1,71 @@
 /**
- * 天氣 API 反向代理的核心邏輯（與執行環境無關的純函式）。
+ * Core logic for the weather API reverse proxy - runtime-agnostic pure functions.
  * Framework-neutral core of the weather proxy: same code serves Vercel functions and the Vite dev server.
  *
- * 為什麼需要這一層（安全性，非常重要）：
- * Vite 的 `VITE_` 前綴環境變數會被「編譯進前端 JS bundle」，任何人打開 DevTools 都能讀到。
- * 因此 API Key 一旦用 `VITE_WEATHER_API_KEY` 管理，部署上線後就等同公開。
- * 本模組讓瀏覽器只呼叫自家的 /api/weather，由伺服器端用「沒有 VITE_ 前綴」的環境變數
- * （WEATHER_API_KEY 等）去打第三方 API，金鑰永遠不離開伺服器。
+ * Why this layer exists (security critical):
+ * Vite compiles every `VITE_`-prefixed environment variable into the client bundle, where anyone can
+ * read it from DevTools. Managing the key as `VITE_WEATHER_API_KEY` would make it public the moment
+ * the app is deployed. This module lets the browser call only our own /api/weather, while the server
+ * uses unprefixed variables (WEATHER_API_KEY and friends) to call the third-party API. The key never
+ * leaves the server.
  *
- * 檔名以底線開頭：Vercel 不會把 `api/_*.ts` 當成對外端點，只當成被 import 的模組。
+ * The leading underscore matters: Vercel treats `api/_*.ts` as an imported module, not a public
+ * endpoint.
  */
 
 import { jsonError, type ApiResult, type ServerEnv } from './_serverless.ts';
 
 /**
- * 伺服器端環境變數。型別定義在 _serverless.ts（所有路由共用），
- * 這裡保留別名讓本模組的呼叫端讀起來仍然貼近「天氣代理」的語意。
+ * Server-side environment variables. The type lives in _serverless.ts and is shared by every route;
+ * this alias keeps call sites in this module reading in weather-proxy terms.
  */
 export type WeatherProxyEnv = ServerEnv;
 
-/** 代理的回應。與其他伺服器端路由共用同一個形狀（見 _serverless.ts）。 */
+/** The proxy response, sharing one shape with every other server route (see _serverless.ts). */
 export type ProxyResult = ApiResult;
 
-/** 支援的操作。每個供應商都必須能回答這四種查詢，否則不得列入 PROVIDERS。 */
+/** Supported operations. A provider must answer all of these to be listed in PROVIDERS. */
 export type ProxyOperation = 'current' | 'forecast' | 'geocode' | 'reverse';
 
 export interface ProxyRequestParams {
   latitude: number;
   longitude: number;
-  /** geocode 專用：搜尋字串 */
+  /** geocode only: the search string */
   query: string;
-  /** geocode 專用：最多幾筆結果 */
+  /** geocode only: maximum number of results */
   limit: number;
-  /** forecast 專用：要幾天 */
+  /** forecast only: how many days */
   days: number;
 }
 
 interface ProviderDefinition {
-  /** 對應的伺服器端環境變數名稱 */
-  envKey: keyof WeatherProxyEnv & string;
-  /** 只允許代理到這個 host，避免被當成任意轉發的 SSRF 跳板 */
-  allowedHost: string;
-  buildUrl(operation: ProxyOperation, params: ProxyRequestParams, apiKey: string): string;
+  /**
+   * Server-side environment variable holding this provider's key.
+   * Omitted for providers that need no key at all - Open-Meteo, for instance. A provider without
+   * this field is always considered configured.
+   */
+  envKey?: keyof WeatherProxyEnv & string;
+  /**
+   * Only these hosts may be proxied to, so the endpoint cannot be used as an SSRF relay.
+   * A list rather than a single value because a provider may split operations across hosts.
+   */
+  allowedHosts: string[];
+  /**
+   * Build the upstream URL, or return null when this provider does not support the operation.
+   * Returning null is honest: Open-Meteo has no reverse geocoding endpoint, and inventing one or
+   * silently falling back to a different vendor would both be worse than saying so.
+   */
+  buildUrl(operation: ProxyOperation, params: ProxyRequestParams, apiKey: string): string | null;
 }
 
 /**
- * 供應商註冊表。新增供應商＝在此新增一項，不需要修改 handleWeatherProxy 的流程（OCP，見 RULES.md 1.2）。
+ * The provider registry. Adding a provider means adding an entry here; handleWeatherProxy's flow
+ * never changes (OCP, see RULES.md 1.2).
  */
 export const PROVIDERS: Record<string, ProviderDefinition> = {
   openweathermap: {
     envKey: 'WEATHER_API_KEY',
-    allowedHost: 'api.openweathermap.org',
+    allowedHosts: ['api.openweathermap.org'],
     buildUrl(operation, params, apiKey) {
       const base = 'https://api.openweathermap.org';
       switch (operation) {
@@ -67,7 +82,7 @@ export const PROVIDERS: Record<string, ProviderDefinition> = {
   },
   weatherapi: {
     envKey: 'WEATHERAPI_COM_KEY',
-    allowedHost: 'api.weatherapi.com',
+    allowedHosts: ['api.weatherapi.com'],
     buildUrl(operation, params, apiKey) {
       const base = 'https://api.weatherapi.com/v1';
       const coords = `${params.latitude},${params.longitude}`;
@@ -83,18 +98,65 @@ export const PROVIDERS: Record<string, ProviderDefinition> = {
       }
     },
   },
+
+  /**
+   * Open-Meteo needs no API key at all, which is why this entry has no envKey.
+   *
+   * It is the default provider because it fixes three concrete limitations of the OpenWeatherMap
+   * free tier at once: hourly resolution instead of one entry per three hours, up to 16 forecast
+   * days instead of five, and a real UV index - without which three of the outfit rules could never
+   * fire against live data.
+   *
+   * It does not offer reverse geocoding, so buildUrl returns null for that operation. Geocoding is
+   * deliberately not part of WeatherApiClient (ISP, see RULES.md 1.4), so city search and reverse
+   * lookup continue to run through OpenWeatherMap independently of which provider serves weather.
+   */
+  openmeteo: {
+    allowedHosts: ['api.open-meteo.com', 'geocoding-api.open-meteo.com'],
+    buildUrl(operation, params) {
+      switch (operation) {
+        case 'current':
+        case 'forecast': {
+          // One request answers both operations: Open-Meteo returns current conditions, hourly and
+          // daily blocks together. wind_speed_unit=ms matches the Domain's units, so the adapter
+          // does not have to convert. timezone=auto makes the daily buckets align with the city's
+          // local days rather than UTC.
+          const fields = [
+            'current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,surface_pressure',
+            'hourly=temperature_2m,precipitation_probability,weather_code,is_day,uv_index',
+            'daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,sunrise,sunset,wind_speed_10m_max,relative_humidity_2m_mean',
+          ].join('&');
+          return (
+            `https://api.open-meteo.com/v1/forecast?latitude=${params.latitude}&longitude=${params.longitude}` +
+            `&${fields}&timezone=auto&wind_speed_unit=ms&forecast_days=${params.days}`
+          );
+        }
+        case 'geocode':
+          return (
+            'https://geocoding-api.open-meteo.com/v1/search' +
+            `?name=${encodeURIComponent(params.query)}&count=${params.limit}&language=en&format=json`
+          );
+        case 'reverse':
+          // Open-Meteo has no reverse geocoding endpoint.
+          return null;
+      }
+    },
+  },
 };
 
 export const NOT_CONFIGURED_MESSAGE =
-  '伺服器尚未設定天氣 API Key，請在 Vercel 專案的環境變數（或本機 .env）中設定後再試';
+  'The server has no weather API key configured. Set it in the Vercel project environment variables, or in .env locally, and try again.';
 
 function isConfigured(env: WeatherProxyEnv, providerId: string): boolean {
   const provider = PROVIDERS[providerId];
   if (!provider) return false;
+  // A provider that needs no key is always ready
+  if (!provider.envKey) return true;
   return (env[provider.envKey] ?? '').trim().length > 0;
 }
 
-/** /api/weather?op=status 的回應：讓前端知道「要不要顯示設定引導畫面」，但完全不洩漏金鑰內容 */
+/** The /api/weather?op=status response: tells the client whether to show the setup prompt, without
+    revealing anything about the key itself */
 export function buildStatusResult(env: WeatherProxyEnv): ProxyResult {
   const providers: Record<string, boolean> = {};
   for (const providerId of Object.keys(PROVIDERS)) {
@@ -120,11 +182,11 @@ function clamp(value: number, min: number, max: number): number {
 type FetchLike = (input: string) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /**
- * 處理一次代理請求。
+ * Handle one proxied request.
  *
- * @param requestUrl 完整或相對的請求 URL（只會讀取其 query string）
- * @param env 伺服器端環境變數
- * @param fetchImpl 可注入的 fetch（測試用，DIP）
+ * @param requestUrl absolute or relative request URL; only the query string is read
+ * @param env server-side environment variables
+ * @param fetchImpl injectable fetch, for tests (DIP)
  */
 export async function handleWeatherProxy(
   requestUrl: string,
@@ -143,29 +205,30 @@ export async function handleWeatherProxy(
 
   const provider = PROVIDERS[providerId];
   if (!provider) {
-    return jsonError(400, 'unknown_provider', `不支援的天氣供應商：${providerId}`);
+    return jsonError(400, 'unknown_provider', `Unsupported weather provider: ${providerId}`);
   }
 
-  const apiKey = (env[provider.envKey] ?? '').trim();
-  if (!apiKey) {
+  // Providers without an envKey need no credential; the rest must have one before we call upstream
+  const apiKey = provider.envKey ? (env[provider.envKey] ?? '').trim() : '';
+  if (provider.envKey && !apiKey) {
     return jsonError(503, 'not_configured', NOT_CONFIGURED_MESSAGE);
   }
 
   if (operation !== 'current' && operation !== 'forecast' && operation !== 'geocode' && operation !== 'reverse') {
-    return jsonError(400, 'unknown_operation', `不支援的操作：${operation || '(空白)'}`);
+    return jsonError(400, 'unknown_operation', `Unsupported operation: ${operation || '(empty)'}`);
   }
 
-  // ---- 參數驗證：只放行合法輸入，避免把任意字串接到上游 URL 上 ----
+  // ---- Validation: only well-formed input is forwarded, so no arbitrary string reaches the upstream URL ----
   const query = (search.get('q') ?? '').slice(0, 100);
   if (operation === 'geocode' && query.trim() === '') {
-    return jsonError(400, 'invalid_query', '請提供要搜尋的城市名稱');
+    return jsonError(400, 'invalid_query', 'Provide a city name to search for');
   }
 
   const latitude = parseNumber(search.get('lat'));
   const longitude = parseNumber(search.get('lon'));
   if (operation !== 'geocode') {
     if (latitude === null || longitude === null || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
-      return jsonError(400, 'invalid_coordinates', '經緯度參數不正確');
+      return jsonError(400, 'invalid_coordinates', 'Latitude or longitude is invalid');
     }
   }
 
@@ -178,31 +241,38 @@ export async function handleWeatherProxy(
   };
 
   const upstreamUrl = provider.buildUrl(operation, params, apiKey);
-  if (new URL(upstreamUrl).host !== provider.allowedHost) {
-    // 理論上不會發生，但保留這道防線避免日後改動不小心讓代理變成任意轉發
-    return jsonError(500, 'invalid_upstream', '代理目標不在允許清單中');
+  if (upstreamUrl === null) {
+    return jsonError(
+      400,
+      'unsupported_operation',
+      `The ${providerId} provider does not support the "${operation}" operation`,
+    );
+  }
+  if (!provider.allowedHosts.includes(new URL(upstreamUrl).host)) {
+    // Should be unreachable, but this guard stops a future change turning the proxy into an open relay
+    return jsonError(500, 'invalid_upstream', 'The proxy target is not on the allow list');
   }
 
   try {
     const response = await fetchImpl(upstreamUrl);
     if (!response.ok) {
       if (response.status === 429) {
-        return jsonError(429, 'rate_limited', '已達天氣 API 查詢上限，請稍後再試');
+        return jsonError(429, 'rate_limited', 'Weather API rate limit reached. Please try again shortly.');
       }
       if (response.status === 401 || response.status === 403) {
-        // 不把上游的原始錯誤內容回傳，避免任何金鑰相關資訊外流
-        return jsonError(502, 'upstream_auth_failed', '天氣 API 金鑰無效或尚未啟用');
+        // Never forward the upstream error body: it can carry key-related detail
+        return jsonError(502, 'upstream_auth_failed', 'The weather API key is invalid or not yet activated');
       }
-      return jsonError(502, 'upstream_error', `天氣 API 請求失敗（狀態碼 ${response.status}）`);
+      return jsonError(502, 'upstream_error', `Weather API request failed (status ${response.status})`);
     }
 
     return {
       status: 200,
       body: await response.json(),
-      // 與前端 20 分鐘快取同量級，讓 CDN 也吸收一部分重複查詢
+      // Same order of magnitude as the client's 20-minute cache, so the CDN absorbs repeats too
       cacheControl: 'public, max-age=0, s-maxage=600, stale-while-revalidate=1200',
     };
   } catch {
-    return jsonError(502, 'upstream_unreachable', '無法連線到天氣 API，請稍後再試');
+    return jsonError(502, 'upstream_unreachable', 'Could not reach the weather API. Please try again shortly.');
   }
 }

@@ -7,8 +7,9 @@ function keyFor(cityId: string): string {
 }
 
 /**
- * LocalStorageWeatherCache：以 localStorage 實作 WeatherCache 介面。
- * 只負責「資料存不存在、有沒有過期」，不知道資料從哪個 API 來（SRP，見 RULES.md 1.1）。
+ * LocalStorageWeatherCache: the WeatherCache interface backed by localStorage.
+ * It answers only "is this cached, and has it expired?" and never knows which API produced the data
+ * (SRP, RULES.md 1.1).
  */
 export function createLocalStorageWeatherCache(storage: Storage = window.localStorage): WeatherCache {
   return {
@@ -19,7 +20,8 @@ export function createLocalStorageWeatherCache(storage: Storage = window.localSt
         const parsed = JSON.parse(raw) as CachedWeather;
         return parsed;
       } catch {
-        // 資料損毀時視為無快取，不讓 App 崩潰（呼應 ARCHITECTURE.md 第 6 節的降級原則）
+        // Treat corrupted data as a cache miss rather than crashing (the degradation principle in
+        // ARCHITECTURE.md 6)
         return null;
       }
     },
@@ -28,7 +30,7 @@ export function createLocalStorageWeatherCache(storage: Storage = window.localSt
       try {
         storage.setItem(keyFor(cityId), JSON.stringify(payload));
       } catch {
-        // localStorage 已滿或無法寫入時靜默失敗，不影響當次資料顯示
+        // Fail silently when localStorage is full or unavailable; the current render is unaffected
       }
     },
   };

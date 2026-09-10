@@ -3,21 +3,23 @@ import type { HourlyForecast, WeatherCondition, WeatherForecast } from '../../do
 import type { WeatherApiClient } from '../../domain/interfaces/WeatherApiClient';
 
 /**
- * MockWeatherApiClient：以固定假資料實作 WeatherApiClient 的開發/測試專用 Adapter。
+ * MockWeatherApiClient: a development and test adapter implementing WeatherApiClient from fixtures.
  * MockWeatherApiClient: a fixture-backed WeatherApiClient used only for local dev + tests.
  *
- * 用途（僅此兩者，正式環境絕不會走到這條路徑）：
- * 1. 本機還沒有 API Key 時，用 `VITE_USE_MOCK_WEATHER=true npm run dev` 肉眼驗證「有資料」的畫面。
- * 2. 元件測試中注入假資料，不需要打真實網路（見 tests/presentation/）。
+ * Two uses only, and production never reaches this path:
+ * 1. Before a local API key exists, `VITE_USE_MOCK_WEATHER=true npm run dev` renders a populated UI.
+ * 2. Component tests inject fixtures instead of hitting the network (see tests/presentation/).
  *
- * 這同時是 LSP 的實際驗證（見 RULES.md 1.3）：Mock 與 OpenWeatherMapAdapter 回傳完全相同形狀的
- * WeatherForecast，上層（GetForecastForCity / store / UI）不需要任何「這是不是 mock」的判斷。
+ * It doubles as a practical LSP check (RULES.md 1.3): the mock returns exactly the same
+ * WeatherForecast shape as OpenWeatherMapAdapter, so nothing above it - GetForecastForCity, the
+ * store, the UI - ever asks whether the data is mocked.
  */
 
 const CONDITION_CYCLE: WeatherCondition[] = ['clear-day', 'partly-cloudy', 'cloudy', 'light-rain', 'heavy-rain'];
 const CONDITION_TEXT = ['Clear', 'Partly cloudy', 'Overcast', 'Light showers', 'Heavy rain'];
 
-/** 依城市 id 產生穩定但有變化的假資料，讓不同城市的卡片顏色/建議不會長得一模一樣 */
+/** Derive stable but varied fixtures from the city id, so different cities do not all render the
+    same colour and the same advice */
 function seedFromCityId(cityId: string): number {
   let seed = 0;
   for (const char of cityId) seed = (seed * 31 + char.charCodeAt(0)) % 997;
@@ -42,7 +44,7 @@ function buildDaily(baseDate: Date, dayOffset: number, baseTempC: number) {
   };
 }
 
-/** 模擬「每 3 小時一筆、共 8 筆」，與 OpenWeatherMap 免費方案的實際粒度一致 */
+/** Eight entries at three-hour spacing, matching the real granularity of the OpenWeatherMap free tier */
 function buildHourly(nowMs: number, baseTempC: number, seed: number): HourlyForecast[] {
   const start = new Date(nowMs);
   start.setMinutes(0, 0, 0);
@@ -50,7 +52,7 @@ function buildHourly(nowMs: number, baseTempC: number, seed: number): HourlyFore
   return Array.from({ length: 8 }, (_, index) => {
     const time = start.getTime() + index * 3 * 60 * 60 * 1000;
     const hourOfDay = new Date(time).getHours();
-    // 讓溫度隨時間呈現日夜起伏，看起來像真的預報曲線
+    // Vary temperature across the day so the curve reads like a real forecast
     const dayCurve = Math.sin(((hourOfDay - 9) / 24) * Math.PI * 2) * 4;
     const isDay = hourOfDay >= 6 && hourOfDay < 18;
     const condition = CONDITION_CYCLE[(seed + index) % CONDITION_CYCLE.length];
@@ -65,7 +67,7 @@ function buildHourly(nowMs: number, baseTempC: number, seed: number): HourlyFore
 }
 
 /**
- * 建立 Mock Adapter。`now` 可注入以便測試取得可預期的日期。
+ * Create the mock adapter. `now` is injectable so tests get predictable dates.
  */
 export function createMockWeatherApiClient(now: () => number = () => Date.now()): WeatherApiClient {
   return {
@@ -79,6 +81,8 @@ export function createMockWeatherApiClient(now: () => number = () => Date.now())
 
       return {
         cityId: city.id,
+        // Fixtures pretend to be UTC, so clock times render the same on every machine
+        utcOffsetSeconds: 0,
         current: {
           observedAt: nowMs,
           temperatureC: baseTempC,

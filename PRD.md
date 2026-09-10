@@ -1,149 +1,186 @@
-# WearCast 產品需求文件（PRD）
+# WearCast product requirements (PRD)
 
-## 1. 專案簡介與目標
+## 1. Overview and goal
 
-**WearCast**（中文暱稱：晴衣穿搭天氣）是一款個人使用的天氣 App，核心價值不是單純呈現氣象數據，而是把天氣資訊「翻譯」成使用者當下最關心的問題：**今天要怎麼穿？要不要帶傘？**
+**WearCast** is a personal weather app whose value is not presenting meteorological data, but
+translating it into the question the user actually has: **what should I wear today, and do I need an
+umbrella?**
 
-專案名稱由「Wear（穿搭）」與「Forecast（預報）」組合而成，直接點出產品定位：一個以穿搭建議為核心輸出、以天氣預報為輸入資料的工具，而非傳統氣象 App 的資料儀表板。
+The name combines "Wear" and "Forecast", which is the positioning exactly: a tool whose primary
+output is outfit advice and whose input happens to be a weather forecast - not another data
+dashboard.
 
-目標：讓使用者在打開 App 的幾秒內，同時獲得「常用城市天氣」與「今天該怎麼穿」兩個問題的答案，不需要自己再去解讀溫度、降雨機率等原始數據。
+Goal: within seconds of opening the app, answer both "what is the weather in my cities" and "what
+should I wear", without the user having to interpret raw temperatures and precipitation percentages
+themselves.
 
-## 2. 目標使用者
+## 2. Target user
 
-- 單一使用者（開發者本人）的個人專案，非商業產品。
-- 使用情境：本人於台灣新竹生活/工作，並有親友或業務往來於澳洲墨爾本，需要同時掌握兩地天氣以決定穿著與是否需要提醒對方帶傘、加衣。
-- 不考慮多租戶、多帳號、他人資料隔離等需求。
+- A personal project with a single user (the developer). Not a commercial product.
+- Context: living and working in Hsinchu, Taiwan, with family and business contacts in Melbourne,
+  Australia - so both locations need watching, both to decide what to wear and to know when to tell
+  someone else to take a jacket or an umbrella.
+- Multi-tenancy, multiple accounts and data isolation between users are explicitly not requirements.
 
-## 3. 核心功能需求
+## 3. Core functional requirements
 
-### 3.1 常用城市清單
+### 3.1 Saved city list
 
-- 預設常用城市（App 首次啟動即存在，不可被「清空到 0 個城市」）：
-  - 台灣新竹（Hsinchu, Taiwan）
-  - 澳洲墨爾本（Melbourne, Australia）
-- 使用者可自行：
-  - **新增**城市（透過城市名稱搜尋，取得經緯度或城市代碼）
-  - **刪除**城市（預設城市也可被刪除，但清單需保留至少 1 個城市，避免空清單）
-  - **排序**城市（拖曳或上下移動，決定清單頁顯示順序）
-- 清單需在本機**持久化儲存**，重新整理或關閉 App 後仍保留使用者的自訂結果。
+- Default cities, present on first launch and never reducible to zero:
+  - Hsinchu, Taiwan
+  - Melbourne, Australia
+- The user can:
+  - **Add** a city by searching its name (resolving to coordinates).
+  - **Remove** a city, including the defaults, as long as at least one city remains.
+  - **Reorder** cities to control the list order.
+- The list must be **persisted locally** so customisations survive a reload or app restart.
 
-### 3.2 天氣預報顯示
+### 3.2 Forecast display
 
-- **當前天氣**：氣溫、天氣狀況（文字＋圖示）、降雨機率、濕度、風速、體感溫度（若 API 有提供）。
-- **多日預報**：未來 7 天，每日至少包含：最高/最低溫、天氣狀況圖示、降雨機率。
-- 城市清單頁（列表）以卡片方式呈現每個城市的「當前天氣」摘要；點入單一城市可看到完整的 7 天預報與詳細資訊。
+- **Current conditions**: temperature, condition (text plus icon), precipitation probability,
+  humidity, wind speed, and feels-like temperature where the provider supplies it.
+- **Multi-day forecast**: seven days, each with at least a high/low, a condition icon, and a
+  precipitation probability.
+- The list page shows a current-conditions summary card per city; opening a city reveals the full
+  forecast and detail.
 
-### 3.3 穿搭建議產生器
+### 3.3 Outfit advice generator
 
-以規則式邏輯（非 AI 生成）將天氣數據轉換為具體穿搭建議，需求如下：
+Rule-based logic (not AI generation) turning weather data into concrete advice.
 
-**輸入條件（決策因子）：**
+**Decision inputs:**
 
-| 因子 | 說明 |
+| Factor | Notes |
 |---|---|
-| 氣溫區間 | 依當前溫度或當日最高/最低溫，分級判斷 |
-| 降雨機率 | 是否需要攜帶雨具 |
-| 風速 | 是否需要防風外套/避免穿太寬鬆衣物 |
-| 濕度 | 高濕度＋高溫時提示透氣衣著 |
-| 日夜 | 早晚溫差提示（例如白天熱、早晚涼需備外套） |
-| 紫外線/晴朗程度（若 API 提供） | 是否建議防曬 |
+| Temperature band | Graded from the current temperature and the day's high/low |
+| Precipitation probability | Whether rain gear is needed |
+| Wind speed | Whether a windproof layer is needed |
+| Humidity | High humidity with high temperature suggests breathable fabrics |
+| Day-to-night swing | Warm afternoons with cool evenings need a layer to carry |
+| UV index, where the provider supplies it | Whether sun protection is advised |
 
-**輸出範例：**
+**Example outputs:**
 
-| 情境 | 輸出建議 |
+| Situation | Advice |
 |---|---|
-| 攝氏 15–20 度、降雨機率 > 60% | 建議薄外套 + 攜帶雨具 |
-| 攝氏 > 30 度、晴朗、紫外線高 | 建議短袖、防曬乳、太陽眼鏡、多補水 |
-| 攝氏 < 10 度、風速高 | 建議厚外套/防風外套、圍巾 |
-| 攝氏 20–26 度、無雨、微風 | 建議一般日常穿著即可，免外套 |
-| 早晚溫差 > 8 度 | 建議洋蔥式穿搭，白天可脫外套 |
+| 15-20 °C, rain probability above 60% | A light jacket and an umbrella |
+| Above 30 °C, clear, high UV | Short sleeves, sunscreen, sunglasses, keep drinking water |
+| Below 10 °C with strong wind | A heavy or windproof coat, and a scarf |
+| 20-26 °C, dry, light wind | Everyday clothes, no jacket needed |
+| Day-to-night swing above 8 °C | Dress in layers that can come off during the day |
 
-- 每個穿搭建議需搭配對應圖示（外套、雨傘、太陽眼鏡等，詳見 `DESIGN.md`）。
-- 穿搭建議規則需集中定義、可測試、可擴充（新增規則不應更動既有規則邏輯，詳見 `RULES.md` OCP 段落與 `ARCHITECTURE.md` Domain 層說明）。
+- Every piece of advice pairs with an icon (see `DESIGN.md`).
+- The rules must be centrally defined, testable, and extensible: adding a rule must not require
+  editing an existing one (see the OCP section of `RULES.md` and the Domain layer in
+  `ARCHITECTURE.md`).
 
-### 3.4 第三方天氣 API 串接
+### 3.4 Third-party weather API
 
-- 不鎖定單一廠商，候選：**OpenWeatherMap**、**WeatherAPI.com**（皆有免費額度，足夠個人使用）。
-- 需求：
-  - API Key 可透過設定檔（`.env`）配置，不寫死在程式碼中。
-  - 需有基本的**速率限制保護**：例如同一城市短時間內重複查詢時優先使用快取，避免超過免費額度（通常為每日/每分鐘請求數限制）。
-  - API 供應商需可替換而不影響上層邏輯（詳見 `ARCHITECTURE.md` 的 `WeatherApiClient` 抽象介面設計）。
+- Not locked to one vendor. Candidates: **OpenWeatherMap**, **WeatherAPI.com** - both have free
+  tiers sufficient for personal use.
+- Requirements:
+  - The API key is configured through `.env`, never hardcoded, and never reaches the client.
+  - Basic **rate-limit protection**: repeated lookups for the same city within a short window are
+    served from cache, so the free tier is not exhausted.
+  - The provider must be replaceable without affecting anything above the Data layer (see the
+    `WeatherApiClient` interface in `ARCHITECTURE.md`).
 
-### 3.5 選配功能（Nice to have，不影響 MVP 驗收）
+### 3.5 Nice to have (does not gate MVP acceptance)
 
-- 攝氏 / 華氏切換。
-- 深色模式（跟隨系統或手動切換）。
+- Celsius / Fahrenheit toggle.
+- Dark mode, following the system setting or toggled manually.
 
-## 4. 非功能需求
+## 4. Non-functional requirements
 
-| 項目 | 需求說明 |
+| Area | Requirement |
 |---|---|
-| 快取策略 | 同一城市的天氣資料快取一段時間（建議 10–30 分鐘），避免重複打 API；App 啟動時優先讀快取再視情況更新 |
-| 離線行為 | 無網路時顯示最後一次成功取得的快取資料，並標示「資料可能非最新」，而非空白畫面或錯誤中斷 |
-| 錯誤處理與降級 | API 失敗（逾時、額度用盡、伺服器錯誤）時：優先顯示快取資料 + 錯誤提示；若無任何快取，顯示明確錯誤訊息與重試按鈕，不可讓 App 崩潰或白畫面 |
-| 效能目標 | 有快取的情況下，開啟 App 到看到常用城市天氣的呈現時間 < 2 秒 |
-| 資料更新頻率 | 手動下拉重新整理，或 App 進入前景且快取已過期時自動更新一次；不需要背景常駐輪詢 |
+| Caching | Cache a city's weather for 10-30 minutes. On start, read the cache first and refresh only when needed. |
+| Offline behaviour | With no network, show the last successful data marked "may be out of date" - never a blank screen or a hard error. |
+| Error handling and degradation | On API failure (timeout, quota, server error): show cached data with a notice. With no cache at all, show an explicit error and a retry button. Never crash, never a white screen. |
+| Performance target | With a warm cache, under 2 seconds from opening the app to seeing the saved cities' weather. |
+| Refresh policy | Manual refresh, plus one automatic refresh when the app returns to the foreground with an expired cache. No background polling. |
 
-## 5. 明確排除的範圍（Out of Scope，v1）
+## 5. Explicitly out of scope (v1)
 
-- 使用者帳號系統／登入／雲端同步。
-- 社群功能、分享機制。
-- 即時雷達圖／降雨動畫地圖。
-- 完整多語系（i18n）架構：v1 介面文字可中英混用或先以繁體中文為主，不建立語系檔案切換機制。
-- 推播通知（例如「明天會下雨」主動提醒）。
-- 多使用者/多裝置資料同步。
+- User accounts, login, cloud sync.
+- Social features and sharing.
+- Live radar or animated precipitation maps.
+- A full i18n framework. The UI ships in English and all copy is centralised in one module, but no
+  locale-switching machinery is built until a second language actually exists.
+- Push notifications ("it will rain tomorrow").
+- Multi-user or multi-device synchronisation.
 
-## 6. 成功指標
+## 6. Success criteria
 
-- 常用城市天氣（含快取情況）可在 **2 秒內**顯示於清單頁。
-- 穿搭建議在氣溫、降雨、風速的典型情境下，主觀感受「符合體感」（開發者本人日常驗證即可，無需量化 A/B 測試）。
-- 城市清單的新增/刪除/排序操作皆能正確持久化，重新開啟 App 後清單狀態一致。
-- API 額度不會因正常日常使用（每日開啟數次）而超過免費方案限制。
+- Saved-city weather appears on the list page within **2 seconds** when cached.
+- Outfit advice subjectively matches how the weather actually feels across typical temperature, rain
+  and wind situations. Day-to-day verification by the developer is sufficient; no quantitative A/B
+  testing.
+- Add, remove and reorder all persist correctly, and the list is identical after a restart.
+- Normal daily use (opening the app a few times a day) never exceeds the free API tier.
 
-## 7. 開發階段規劃
+## 7. Development phases
 
-1. **MVP**：常用城市清單（含新竹、墨爾本預設值）、當前天氣 + 7 天預報顯示、基本穿搭建議規則（氣溫 + 降雨 + 風速）、單一 API 供應商串接、localStorage 持久化、基本錯誤處理與快取。
-2. **v1.1**：新增城市搜尋新增/刪除/排序 UI 完整化、穿搭建議規則擴充（濕度、日夜溫差、紫外線）、深色模式。
-3. **v1.2**：攝氏/華氏切換、第二個 API 供應商 Adapter（驗證架構可替換性）、
-   可分享的城市深層連結（react-router）、整頁響應式版面（側欄 + 主內容，見 `DESIGN.md` 3.0）。
-4. **v2（規劃中，尚未開始實作）**：AI 對話與搜尋 agent，詳見下方第 8 節。
+1. **MVP**: saved-city list with the Hsinchu and Melbourne defaults, current conditions plus a 7-day
+   forecast, basic outfit rules (temperature, rain, wind), one API provider, localStorage
+   persistence, basic error handling and caching.
+2. **v1.1**: complete the add/remove/reorder UI, extend the outfit rules (humidity, day-to-night
+   swing, UV), dark mode.
+3. **v1.2**: Celsius/Fahrenheit toggle, a second provider adapter (proving the architecture really is
+   replaceable), shareable per-city deep links via react-router, and the full-page responsive layout
+   (sidebar plus main content, see `DESIGN.md` 3.0).
+4. **v1.3**: Open-Meteo as the default provider (hourly data, UV, longer forecast, no API key),
+   clock times rendered in each city's timezone, and a three-level forecast drill-down with an
+   hourly temperature chart.
+5. **v2 (planned, not started)**: the AI chat and search agent - see section 8.
 
-## 8. v2 規劃：AI 對話與搜尋 agent
+## 8. v2 plan: AI chat and search agent
 
-> 狀態：**僅為方向規劃，尚未實作任何 AI 功能。** 本節先寫下來，是為了讓現在的架構決策
-> （版面、伺服器端路由、資料流）不會在之後擋路。技術上的落點見 `ARCHITECTURE.md` 第 9 節。
+> Status: **direction only. No AI feature is implemented.** This is written down now so that today's
+> architectural decisions - layout, server-side routing, data flow - do not get in the way later.
+> The technical placement is in `ARCHITECTURE.md` section 9.
 
-### 8.1 動機
+### 8.1 Motivation
 
-WearCast 目前的輸出是「規則式的穿搭建議」——好處是可預期、可測試、零成本、離線也能算，
-所以**規則引擎不會被 AI 取代，而是成為 AI 的資料來源之一**。
-但規則式回答不了開放式問題，例如：
+WearCast currently outputs rule-based advice. That is predictable, testable, free to run and works
+offline, so **the rule engine will not be replaced by AI - it becomes one of the AI's data sources.**
+What rules cannot do is answer open-ended questions:
 
-- 「我明天去墨爾本要穿什麼？」（跨城市、跨日期）
-- 「這週哪一天最適合戶外活動？」（需要比較多天的資料並解釋理由）
-- 「我只帶一件外套，夠嗎？」（帶有個人條件的推理）
+- "What should I wear in Melbourne tomorrow?" (crosses cities and dates)
+- "Which day this week is best for being outdoors?" (compares several days and explains why)
+- "I only packed one jacket - is that enough?" (reasoning with a personal constraint)
 
-v2 的目標就是補上這一塊：讓使用者能用自然語言問，並得到**以實際預報資料為依據**的回答。
+v2 fills that gap: ask in plain language, and get an answer **grounded in the actual forecast data**.
 
-### 8.2 功能需求（草案）
+### 8.2 Functional requirements (draft)
 
-| 功能 | 說明 |
+| Feature | Notes |
 |---|---|
-| 即時對話（live chat） | 側邊聊天面板，支援串流回應（逐字顯示），對話歷程保存在本機 |
-| 以預報資料為依據（grounding） | 回答必須根據 App 已取得的 `WeatherForecast` 與 `OutfitSuggestion`，不可憑空編造溫度或降雨機率 |
-| 城市／時間的搜尋與解析 | 從問句中辨識出「哪個城市、哪一天」，需要時觸發既有的城市搜尋與預報查詢 |
-| 引用來源 | 回答中標示所依據的資料時間與城市，讓使用者能判斷新舊 |
-| 降級行為 | LLM 服務不可用或未設定金鑰時，回到現有的規則式建議，App 不可因此壞掉 |
+| Live chat | A side panel with streaming responses. Conversation history is kept locally. |
+| Grounding in forecast data | Answers must come from the `WeatherForecast` and `OutfitSuggestion` the app already holds. Temperatures and probabilities are never invented. |
+| City and date resolution | Identify which city and which day a question refers to, triggering the existing search and forecast lookups when needed. |
+| Cited sources | State which city and which data timestamp an answer relies on, so the user can judge freshness. |
+| Degradation | When the LLM is unavailable or unconfigured, fall back to the rule-based advice. The app must not break. |
+| Abuse and cost protection | The endpoint bills real money per request. It enforces an origin check, a per-IP rate limit, a global daily budget, and a per-reply token cap, and degrades to a demo mode when the budget is spent. |
 
-### 8.3 明確不做（v2 仍然排除）
+### 8.3 Still out of scope in v2
 
-- 不做多使用者帳號、不做雲端對話同步（延續第 5 節的範圍界定）。
-- 不用 AI 取代規則式穿搭建議：規則引擎穩定、免費、可測試，是 AI 回答的依據來源。
-- 不在前端直接呼叫 LLM API（金鑰會外洩，理由同 `ARCHITECTURE.md` 第 5 節）。
+- No user accounts and no cloud conversation sync (continuing section 5).
+- AI does not replace the rule-based advice. The rule engine is stable, free and testable, and is the
+  source the answers are grounded in.
+- No LLM call from the client. The key would leak, for the same reason as section 5 of
+  `ARCHITECTURE.md`.
+- **No RAG and no vector database for forecast data.** Retrieval exists to find relevant passages in
+  a corpus too large for the context window; one city's forecast is a few kilobytes. Semantic
+  similarity also cannot answer "which day is coldest" - that is arithmetic over structured data, and
+  retrieval would hand the model partial fragments to compute on. Typed tool calls returning exact
+  JSON are the correct mechanism. RAG would only earn its place alongside a real text corpus, such as
+  fabric and layering guidance that could explain *why* a recommendation is made.
 
-### 8.4 對現有設計的影響（已預先處理）
+### 8.4 Impact on the current design (already handled)
 
-- **版面**：`DESIGN.md` 3.0 的版面已預留聊天面板的位置（`grid-area: chat`），
-  加入面板時不需要重寫版面。
-- **伺服器端**：`api/` 已抽出共用骨架（`_serverless.ts` + `_routes.ts`），
-  新增 `/api/chat` 只需要新增一個 handler 並在路由表加一行，LLM 金鑰同樣留在伺服器端。
+- **Layout**: `DESIGN.md` 3.0 already reserves the chat panel region, so adding the panel needs no
+  layout rewrite.
+- **Server side**: `api/` already has a shared skeleton (`_serverless.ts` plus `_routes.ts`), so
+  adding `/api/chat` means one handler and one line in the route table, with the LLM key staying
+  server-side exactly like the weather key.

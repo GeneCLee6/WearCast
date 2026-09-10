@@ -1,18 +1,21 @@
 import type { GeolocationProvider } from '../../domain/interfaces/GeolocationProvider';
 
 /**
- * BrowserGeolocationProvider：以瀏覽器的 navigator.geolocation 實作 Domain 的 GeolocationProvider 介面。
+ * BrowserGeolocationProvider: implements the Domain GeolocationProvider interface using the
+ * browser's navigator.geolocation.
  *
- * 依 ISP（見 RULES.md 1.4）它與 WeatherApiClient 完全分離——天氣 Adapter 不需要被迫實作定位。
- * 依 DIP，上層只依賴 GeolocationProvider 介面，因此測試時可以直接換成假的實作。
+ * Per ISP (RULES.md 1.4) it is entirely separate from WeatherApiClient, so a weather adapter is
+ * never forced to implement location lookup. Per DIP, callers depend only on the interface, which
+ * makes substituting a fake in tests trivial.
  *
- * 錯誤處理原則：所有失敗情境都轉成「使用者看得懂的中文訊息」再 reject，
- * 呼叫端只要顯示 error.message 即可，不需要自己解讀瀏覽器的錯誤碼。
+ * Error policy: every failure is translated into a message a user can act on before rejecting, so
+ * callers simply display error.message and never have to interpret browser error codes themselves.
  */
 
 const TIMEOUT_MS = 10_000;
 
-/** 對應 GeolocationPositionError 的錯誤碼（避免直接依賴瀏覽器常數，測試較好寫） */
+/** GeolocationPositionError codes, mirrored here rather than referencing browser constants, which
+    keeps the tests simpler */
 const PERMISSION_DENIED = 1;
 const POSITION_UNAVAILABLE = 2;
 const TIMEOUT = 3;
@@ -20,13 +23,13 @@ const TIMEOUT = 3;
 function describeError(code: number): string {
   switch (code) {
     case PERMISSION_DENIED:
-      return '已拒絕定位權限，請在瀏覽器的網站設定中允許位置存取後再試';
+      return 'Location permission was denied. Allow location access in your browser site settings and try again.';
     case POSITION_UNAVAILABLE:
-      return '目前無法取得位置資訊，請確認裝置的定位功能已開啟';
+      return 'Your location is unavailable right now. Check that location services are enabled on this device.';
     case TIMEOUT:
-      return '定位逾時，請移動到訊號較好的地方後再試';
+      return 'Locating timed out. Move somewhere with a better signal and try again.';
     default:
-      return '取得目前位置時發生未知錯誤';
+      return 'An unknown error occurred while getting your location.';
   }
 }
 
@@ -37,7 +40,7 @@ export function createBrowserGeolocationProvider(
     getCurrentPosition() {
       return new Promise((resolve, reject) => {
         if (!geolocation) {
-          reject(new Error('這個瀏覽器不支援定位功能'));
+          reject(new Error('This browser does not support geolocation.'));
           return;
         }
 

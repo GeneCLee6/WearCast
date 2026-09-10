@@ -4,8 +4,9 @@ import { createManageFavoriteCities } from '../../domain/usecases/ManageFavorite
 import { createLocalStorageFavoriteCitiesRepository } from '../../data/repositories/LocalStorageFavoriteCitiesRepository';
 
 /**
- * useFavoriteCitiesStore：常用城市清單的 Application 層狀態。
- * 不直接呼叫 API 或操作 localStorage，一律透過 Domain 層的 ManageFavoriteCities 用例（見 ARCHITECTURE.md 2.2）。
+ * useFavoriteCitiesStore: Application-layer state for the saved-city list.
+ * It never calls an API or touches localStorage directly, going through the Domain use case
+ * ManageFavoriteCities instead (ARCHITECTURE.md 2.2).
  */
 
 const repository = createLocalStorageFavoriteCitiesRepository();

@@ -10,25 +10,26 @@ import type { WeatherApiClient } from '../../domain/interfaces/WeatherApiClient'
 import { fetchViaWeatherProxy } from './weatherProxyClient';
 
 /**
- * WeatherApiComAdapter：WeatherApiClient 的第二個實作，串接 WeatherAPI.com。
+ * WeatherApiComAdapter: the second WeatherApiClient implementation, backed by WeatherAPI.com.
  *
- * 這個檔案的存在本身就是 ARCHITECTURE.md / RULES.md 承諾的 OCP + LSP 驗證：
- * - OCP（RULES.md 1.2）：新增供應商只需要「新增這個檔案」，Domain 用例（GetForecastForCity、
- *   GenerateOutfitSuggestion）、Application store 的流程、以及所有 Presentation 元件都沒有被修改。
- * - LSP（RULES.md 1.3）：它與 OpenWeatherMapAdapter 回傳完全相同形狀的 WeatherForecast，
- *   可以直接互換；上層不需要任何 `if (provider === 'weatherapi')` 的判斷。
- * - 供應商真的沒有的欄位一律回傳 undefined，不用假資料頂替（例如免費方案沒有的資料）。
+ * The existence of this file is the proof of the OCP and LSP claims in ARCHITECTURE.md and RULES.md:
+ * - OCP (RULES.md 1.2): adding a provider meant adding this file. The Domain use cases
+ *   (GetForecastForCity, GenerateOutfitSuggestion), the Application store flow and every
+ *   Presentation component were left untouched.
+ * - LSP (RULES.md 1.3): it returns exactly the same WeatherForecast shape as OpenWeatherMapAdapter
+ *   and is directly interchangeable. Nothing above needs an `if (provider === 'weatherapi')` branch.
+ * - Fields the vendor genuinely does not provide return undefined rather than invented values.
  *
- * 與 OpenWeatherMap 的差異（都被封裝在這一層，上層看不到）：
- * - 單位：風速原始單位是 km/h，這裡換算成 Domain 統一使用的 m/s。
- * - 天氣代碼：WeatherAPI.com 用自己的 condition code，需另做一套映射。
- * - 端點：forecast.json 一次就同時回傳「當前天氣 + 逐日預報」，因此只需要一次請求
- *   （OpenWeatherMap 需要兩次），可省下免費方案的額度。
- * - 免費方案的預報上限是 3 天，少於 OpenWeatherMap；不足的天數就是回傳較少的 daily 項目，
- *   不會捏造資料（LSP：欄位缺就是缺）。
+ * Differences from OpenWeatherMap, all absorbed in this layer and invisible above it:
+ * - Units: wind arrives in km/h and is converted to the m/s the Domain uses throughout.
+ * - Condition codes: WeatherAPI.com has its own set, so it needs its own mapping table.
+ * - Endpoints: forecast.json returns current conditions and the daily forecast together, so one
+ *   request suffices where OpenWeatherMap needs two - which also spends less free-tier quota.
+ * - The free tier caps the forecast at 3 days, fewer than OpenWeatherMap. A shorter forecast simply
+ *   returns fewer daily entries; nothing is fabricated (LSP: missing is missing).
  *
- * 與天氣查詢一樣，API Key 由伺服器端的 /api/weather 代理補上（provider=weatherapi），
- * 前端不持有任何金鑰。
+ * As with every weather call, the key is added by the server-side /api/weather proxy
+ * (provider=weatherapi). The client holds no key.
  */
 
 interface WeatherApiComCondition {
@@ -38,6 +39,8 @@ interface WeatherApiComCondition {
 
 interface WeatherApiComCurrent {
   last_updated_epoch: number;
+  /** Local-time string for the same instant, e.g. "2026-09-09 21:15" - see deriveUtcOffsetSeconds */
+  last_updated?: string;
   temp_c: number;
   feelslike_c: number;
   is_day: 0 | 1;
@@ -79,8 +82,8 @@ interface WeatherApiComForecastResponse {
 const KPH_TO_MS = 1 / 3.6;
 
 /**
- * 將 WeatherAPI.com 的 condition code 映射為 Domain 的 WeatherCondition。
- * 代碼表出自 https://www.weatherapi.com/docs/weather_conditions.json
+ * Map a WeatherAPI.com condition code onto the Domain WeatherCondition.
+ * Code list: https://www.weatherapi.com/docs/weather_conditions.json
  */
 export function mapWeatherApiComConditionCode(code: number, isDay: boolean): WeatherCondition {
   if (code === 1000) return isDay ? 'clear-day' : 'clear-night';
@@ -88,7 +91,7 @@ export function mapWeatherApiComConditionCode(code: number, isDay: boolean): Wea
   if (code === 1006 || code === 1009) return 'cloudy';
   if (code === 1030 || code === 1135 || code === 1147) return 'fog';
   if (code === 1087 || code === 1273 || code === 1276 || code === 1279 || code === 1282) return 'thunderstorm';
-  // 降雪與冰珠類
+  // Snow and ice pellets
   if (
     code === 1066 ||
     code === 1069 ||
@@ -99,11 +102,30 @@ export function mapWeatherApiComConditionCode(code: number, isDay: boolean): Wea
   ) {
     return 'snow';
   }
-  // 大雨/豪雨類
+  // Heavy rain
   if (code === 1192 || code === 1195 || code === 1201 || code === 1243 || code === 1246) return 'heavy-rain';
-  // 其餘降雨（含毛毛雨、間歇陣雨）
+  // All other rain, including drizzle and intermittent showers
   if ((code >= 1063 && code <= 1201) || code === 1240) return 'light-rain';
   return 'unknown';
+}
+
+/**
+ * Work out the city's UTC offset from the pair of fields WeatherAPI.com already returns.
+ *
+ * Unlike Open-Meteo and OpenWeatherMap, this provider reports no offset directly. It does return the
+ * same instant twice though: `last_updated_epoch` as a true epoch, and `last_updated` as a
+ * local-time string. The difference between them is the offset.
+ *
+ * The result is rounded to the nearest 15 minutes because every real timezone is a multiple of 15,
+ * which absorbs the seconds-level skew between the two fields. Returns undefined when the string is
+ * missing or unparseable, so the UI falls back to the viewer's timezone rather than to a wrong one.
+ */
+function deriveUtcOffsetSeconds(current: WeatherApiComCurrent): number | undefined {
+  if (!current.last_updated) return undefined;
+  const asIfUtc = Date.parse(`${current.last_updated.replace(' ', 'T')}:00Z`);
+  if (Number.isNaN(asIfUtc)) return undefined;
+  const quarterHours = Math.round((asIfUtc / 1000 - current.last_updated_epoch) / 900);
+  return quarterHours * 900;
 }
 
 function buildCurrentWeather(raw: WeatherApiComCurrent): CurrentWeather {
@@ -118,18 +140,20 @@ function buildCurrentWeather(raw: WeatherApiComCurrent): CurrentWeather {
     windSpeedMs: raw.wind_kph * KPH_TO_MS,
     uvIndex: raw.uv,
     isDaytime,
-    // current 端點沒有「當下的降雨機率」，只有逐日的機率，明確回傳 undefined（LSP）
+    // The current endpoint has no present-moment precipitation probability, only daily values, so
+    // this is explicitly undefined (LSP)
     precipitationProbability: undefined,
-    // astro 的日出日落是 "06:42 AM" 這種當地時間字串，與 Domain 要求的 epoch ms 不同型別，
-    // 免費方案也沒有可靠的時區位移可換算，因此明確回傳 undefined 而不是硬湊（LSP）
+    // astro returns sunrise/sunset as local-time strings like "06:42 AM", not the epoch ms the
+    // Domain expects, and the free tier gives no reliable timezone offset to convert with. Returning
+    // undefined is honest; guessing would not be (LSP)
     sunrise: undefined,
     sunset: undefined,
     pressureHpa: raw.pressure_mb,
   };
 }
 
-/** 取今天剩下的時段 + 明天開頭，湊出未來約 24 小時的逐時預報 */
-function buildHourly(days: WeatherApiComForecastDay[], nowMs: number, count = 8): HourlyForecast[] {
+/** Take the rest of today plus the start of tomorrow to assemble roughly 24 hours of hourly data */
+function buildHourly(days: WeatherApiComForecastDay[], nowMs: number): HourlyForecast[] {
   return days
     .flatMap((day) => day.hour ?? [])
     .map((hour) => ({
@@ -138,8 +162,7 @@ function buildHourly(days: WeatherApiComForecastDay[], nowMs: number, count = 8)
       condition: mapWeatherApiComConditionCode(hour.condition.code, hour.is_day === 1),
       precipitationProbability: hour.chance_of_rain,
     }))
-    .filter((hour) => hour.time >= nowMs)
-    .slice(0, count);
+    .filter((hour) => hour.time >= nowMs);
 }
 
 function buildDailyForecast(raw: WeatherApiComForecastDay): DailyForecast {
@@ -148,7 +171,7 @@ function buildDailyForecast(raw: WeatherApiComForecastDay): DailyForecast {
     date: raw.date,
     maxTemperatureC: day.maxtemp_c,
     minTemperatureC: day.mintemp_c,
-    // 逐日資料沒有日夜之分，統一以白天圖示表示
+    // Daily entries have no day/night distinction, so they always use the daytime icon
     condition: mapWeatherApiComConditionCode(day.condition.code, true),
     conditionText: day.condition.text,
     precipitationProbability: day.daily_chance_of_rain,
@@ -159,8 +182,8 @@ function buildDailyForecast(raw: WeatherApiComForecastDay): DailyForecast {
 }
 
 /**
- * 建立 WeatherApiComAdapter。與 createOpenWeatherMapAdapter 一樣不接收 API Key
- * （金鑰在伺服器端），也一樣以工廠函式實作介面（KISS，見 RULES.md 3）。
+ * Create a WeatherApiComAdapter. Like createOpenWeatherMapAdapter it takes no API key - the key
+ * lives on the server - and it implements the interface as a factory function (KISS, RULES.md 3).
  */
 export function createWeatherApiComAdapter(): WeatherApiClient {
   return {
@@ -176,6 +199,7 @@ export function createWeatherApiComAdapter(): WeatherApiClient {
       const nowMs = Date.now();
       return {
         cityId: city.id,
+        utcOffsetSeconds: deriveUtcOffsetSeconds(raw.current),
         current: buildCurrentWeather(raw.current),
         daily: raw.forecast.forecastday.slice(0, days).map(buildDailyForecast),
         hourly: buildHourly(raw.forecast.forecastday, nowMs),

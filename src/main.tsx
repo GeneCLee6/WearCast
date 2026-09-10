@@ -4,7 +4,8 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
 
-// BrowserRouter（而非 HashRouter）：網址乾淨可分享，SPA fallback 由 vercel.json 的 rewrite 負責
+// BrowserRouter rather than HashRouter: clean shareable URLs, with the SPA fallback handled by the
+// rewrite in vercel.json
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>

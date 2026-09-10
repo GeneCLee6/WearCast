@@ -4,17 +4,20 @@ import { createOpenWeatherMapAdapter } from '../../src/data/adapters/OpenWeather
 import { DEFAULT_FAVORITE_CITIES } from '../../src/shared/constants';
 
 /**
- * 第二個供應商 Adapter 的測試（PRD.md 第 7 節 v1.2：驗證架構可替換性）。
+ * Tests for the second provider adapter (PRD.md section 7, v1.2: proving the architecture really is
+ * replaceable).
  *
- * 這裡真正要驗證的不只是「欄位有沒有轉對」，而是 ARCHITECTURE.md / RULES.md 承諾的 LSP：
- * 兩個 Adapter 必須可以互相替換，回傳同樣形狀的 WeatherForecast，上層不需要任何供應商判斷。
+ * What matters here is not only that fields convert correctly, but the LSP promise made in
+ * ARCHITECTURE.md and RULES.md: the two adapters must be interchangeable, returning the same
+ * WeatherForecast shape, with no provider check anywhere above them.
  */
 
-const city = DEFAULT_FAVORITE_CITIES[1]; // 墨爾本
+const city = DEFAULT_FAVORITE_CITIES[1]; // Melbourne
 
 const WEATHERAPI_RESPONSE = {
   current: {
     last_updated_epoch: 1_757_000_000,
+    last_updated: '2026-09-04 22:53',
     temp_c: 14.2,
     feelslike_c: 12.8,
     is_day: 1 as const,
@@ -53,7 +56,7 @@ const WEATHERAPI_RESPONSE = {
 const OWM_CURRENT = {
   dt: 1_757_000_000,
   main: { temp: 14.2, feels_like: 12.8, humidity: 72 },
-  weather: [{ id: 801, main: 'Clouds', description: '多雲', icon: '02d' }],
+  weather: [{ id: 801, main: 'Clouds', description: 'Cloudy', icon: '02d' }],
   wind: { speed: 5 },
   sys: { sunrise: 1_756_900_000, sunset: 1_757_100_000 },
 };
@@ -64,7 +67,7 @@ const OWM_FORECAST = {
       dt: 1_757_000_000,
       dt_txt: '2026-09-08 12:00:00',
       main: { temp: 15, temp_min: 8.4, temp_max: 17.1, humidity: 68 },
-      weather: [{ id: 501, main: 'Rain', description: '中雨', icon: '10d' }],
+      weather: [{ id: 501, main: 'Rain', description: 'Moderate rain', icon: '10d' }],
       wind: { speed: 10 },
       pop: 0.8,
     },
@@ -84,12 +87,12 @@ afterEach(() => {
 });
 
 describe('mapWeatherApiComConditionCode', () => {
-  it('晴天會依日夜回傳 clear-day / clear-night', () => {
+  it('maps clear weather to clear-day or clear-night depending on the time of day', () => {
     expect(mapWeatherApiComConditionCode(1000, true)).toBe('clear-day');
     expect(mapWeatherApiComConditionCode(1000, false)).toBe('clear-night');
   });
 
-  it('把各供應商專屬代碼映射到 Domain 的天氣狀況', () => {
+  it('maps vendor-specific codes onto the Domain conditions', () => {
     expect(mapWeatherApiComConditionCode(1003, true)).toBe('partly-cloudy');
     expect(mapWeatherApiComConditionCode(1009, true)).toBe('cloudy');
     expect(mapWeatherApiComConditionCode(1195, true)).toBe('heavy-rain');
@@ -102,7 +105,7 @@ describe('mapWeatherApiComConditionCode', () => {
 });
 
 describe('createWeatherApiComAdapter', () => {
-  it('把 WeatherAPI.com 的原始回應轉成 Domain 的 WeatherForecast', async () => {
+  it('converts a raw WeatherAPI.com response into a Domain WeatherForecast', async () => {
     stubFetch(() => WEATHERAPI_RESPONSE);
     const forecast = await createWeatherApiComAdapter().getCurrentAndForecast(city, 7);
 
@@ -120,7 +123,7 @@ describe('createWeatherApiComAdapter', () => {
     });
   });
 
-  it('風速由 km/h 換算成 Domain 統一使用的 m/s', async () => {
+  it('converts wind speed from km/h into the m/s the Domain uses', async () => {
     stubFetch(() => WEATHERAPI_RESPONSE);
     const forecast = await createWeatherApiComAdapter().getCurrentAndForecast(city, 7);
 
@@ -128,7 +131,7 @@ describe('createWeatherApiComAdapter', () => {
     expect(forecast.daily[0].windSpeedMs).toBeCloseTo(10, 5); // 36 km/h = 10 m/s
   });
 
-  it('供應商沒提供的欄位回傳 undefined，不用假資料頂替（LSP）', async () => {
+  it('returns undefined for fields the vendor does not provide, never a substitute (LSP)', async () => {
     stubFetch(() => WEATHERAPI_RESPONSE);
     const forecast = await createWeatherApiComAdapter().getCurrentAndForecast(city, 7);
 
@@ -138,7 +141,7 @@ describe('createWeatherApiComAdapter', () => {
     expect(forecast.daily[1].uvIndex).toBeUndefined();
   });
 
-  it('只呼叫自家的 /api/weather 代理，不直接打 WeatherAPI.com，也不帶任何金鑰', async () => {
+  it('calls only our own /api/weather proxy - never WeatherAPI.com directly, and never with a key', async () => {
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       urls.push(url);
@@ -155,8 +158,8 @@ describe('createWeatherApiComAdapter', () => {
   });
 });
 
-describe('LSP：兩個 Adapter 可互相替換', () => {
-  it('對相同城市回傳結構完全相同的 WeatherForecast（同樣的頂層與 current 欄位集合）', async () => {
+describe('LSP: the two adapters are interchangeable', () => {
+  it('returns structurally identical WeatherForecasts for the same city (same top-level and current field sets)', async () => {
     stubFetch(() => WEATHERAPI_RESPONSE);
     const fromWeatherApiCom = await createWeatherApiComAdapter().getCurrentAndForecast(city, 7);
 
@@ -167,7 +170,7 @@ describe('LSP：兩個 Adapter 可互相替換', () => {
     expect(Object.keys(fromWeatherApiCom.current).sort()).toEqual(Object.keys(fromOpenWeatherMap.current).sort());
     expect(Object.keys(fromWeatherApiCom.daily[0]).sort()).toEqual(Object.keys(fromOpenWeatherMap.daily[0]).sort());
 
-    // 兩者都必須是 Domain 定義的形狀，上層不需要任何 provider 判斷
+    // Both must match the Domain shape, so nothing above them needs a provider check
     for (const forecast of [fromWeatherApiCom, fromOpenWeatherMap]) {
       expect(forecast.cityId).toBe(city.id);
       expect(forecast.isStale).toBe(false);

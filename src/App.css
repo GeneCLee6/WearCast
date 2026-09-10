@@ -1,14 +1,17 @@
 /*
- * 元件層樣式。色票、字級、斷點全部使用 index.css 定義的 token（見 DESIGN.md 第 1–3 節）。
+ * Component styles. Every colour, type size and breakpoint comes from the tokens defined in
+ * index.css (see DESIGN.md sections 1-3).
  *
- * 版面系統（DESIGN.md 3.0）：整頁版面，不鎖在中央窄欄。
- *   < 1024px：單欄堆疊，清單與詳細頁二選一（由 .app[data-view] 決定）。
- *   ≥ 1024px：兩欄（側欄 + 主內容），兩者同時可見。
- *   ≥ 1440px 且畫面上存在 .app__chat：自動變成三欄（未來的 AI 聊天面板，本次未實作）。
+ * Layout system (DESIGN.md 3.0): full page, never locked to a narrow centre column.
+ *   < 1024px: single column; the list and the detail view are mutually exclusive, driven by
+ *             .app[data-view].
+ *   >= 1024px: two columns (sidebar + main content), both visible at once.
+ *   >= 1440px with an .app__chat element present: three columns automatically. That is the reserved
+ *             slot for the future AI chat panel, which is not implemented yet.
  */
 
 /* ============================================================
-   共用元件：按鈕、卡片、載入骨架
+   Shared elements: buttons, cards, loading skeletons
    ============================================================ */
 
 .btn {
@@ -89,7 +92,7 @@
   color: var(--text-primary);
 }
 
-/* 放在天氣漸層上的按鈕：用半透明白，才不會在任何漸層上失去對比 */
+/* Buttons sitting on a weather gradient: translucent white keeps contrast on every gradient */
 .btn--on-weather {
   background: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 255, 255, 0.34);
@@ -124,7 +127,7 @@
   font-size: var(--text-sm);
 }
 
-/* 載入骨架：比空白畫面更能表達「正在載入」，也避免資料到位時版面跳動 */
+/* Loading skeletons: clearer than a blank area, and they stop the layout jumping when data lands */
 .skeleton {
   display: block;
   border-radius: var(--radius-sm);
@@ -318,7 +321,7 @@
 }
 
 /* ============================================================
-   新增城市
+   Add a city
    ============================================================ */
 
 .add-city__row {
@@ -343,7 +346,7 @@
 
 .add-city__input {
   width: 100%;
-  /* 右側留出空間給清除鈕（.add-city__clear），文字才不會跑到鈕底下 */
+  /* Leave room on the right for the clear button (.add-city__clear) so text never runs under it */
   padding: 10px 34px 10px 34px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -438,7 +441,7 @@
 }
 
 /* ============================================================
-   城市清單
+   Saved city list
    ============================================================ */
 
 .city-list {
@@ -475,7 +478,7 @@
   gap: 10px;
 }
 
-/* 側欄底部的說明，順帶把側欄的高度撐滿，避免清單短時下方大片空白 */
+/* Footer note. Also stretches the sidebar to full height so a short list leaves no empty gap */
 .city-list__footer {
   margin: auto 0 0;
   padding-top: 14px;
@@ -485,12 +488,13 @@
   color: var(--text-muted);
 }
 
-/* ---- 可拖曳排序的清單列 ---- */
+/* ---- Draggable list rows ---- */
 
 .city-row {
-  /* 整張卡片就是拖曳對象（沒有把手）。長按會被瀏覽器解讀成選取文字，必須關掉，
-     否則拖到一半整張卡的文字會反白。touch-action 刻意維持預設值：設成 none 會讓
-     手機無法用手指滑過清單捲頁，觸控的捲動/拖曳之爭由 useDragReorder 處理。 */
+  /* The whole card is the drag target - there is no handle. A long press would otherwise be read
+     as a text selection, highlighting the card mid-drag, so selection is disabled. touch-action is
+     deliberately left at its default: setting it to none would stop a finger scrolling the list on
+     a phone. The scroll-versus-drag decision is made in useDragReorder instead. */
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -499,9 +503,10 @@
   align-items: stretch;
   gap: 4px;
   border-radius: var(--radius-lg);
-  /* --drag-y 由 useDragReorder 在拖曳時寫入，讓卡片實際跟著指標移動。
-     放手時把它歸零，卡片就會沿著這條 transition 滑回自己的格子。
-     FLIP 動畫（其他卡片讓位）則由 JS 直接設定 inline transform，會暫時蓋過這裡。 */
+  /* --drag-y is written by useDragReorder while dragging, which is what makes the card follow the
+     pointer. Setting it back to zero on release lets the card glide home along this transition.
+     The FLIP animation for the other cards sets an inline transform from JS, temporarily
+     overriding this rule. */
   transform: translateY(var(--drag-y, 0px));
   transition:
     transform var(--duration-base) var(--ease-spring),
@@ -513,18 +518,18 @@
   min-width: 0;
 }
 
-/* 拿起：放大 + 微傾 + 抬升陰影，明確表示「這張卡片離開了清單平面」 */
+/* Picked up: scale, tilt and a lifted shadow, so the card visibly leaves the plane of the list */
 .city-row--dragging {
   cursor: grabbing;
-  /* 跟隨位移 + 拿起的放大微傾疊在同一個 transform 上。
-     拖曳中必須關掉 transition，否則卡片會慢半拍追不上游標。 */
+  /* The follow offset and the pick-up scale/tilt compose into one transform.
+     Transitions must be off while dragging, or the card lags behind the cursor. */
   transform: translateY(var(--drag-y, 0px)) scale(1.03) rotate(-1.1deg);
   transition: none;
   box-shadow: var(--shadow-lift);
   z-index: 20;
   position: relative;
   cursor: grabbing;
-  /* 拖曳中的卡片不該攔截指標事件，落點判斷才不會被自己擋住 */
+  /* The dragged card must not capture pointer events, or it blocks its own drop detection */
   pointer-events: none;
   will-change: transform;
 }
@@ -534,7 +539,7 @@
   box-shadow: none;
 }
 
-/* 放下：短暫高亮，確認「就是這張剛剛被移動」 */
+/* Dropped: a brief highlight confirming which card just moved */
 .city-row--landed .city-card {
   animation: card-landed var(--duration-base) var(--ease-spring);
 }
@@ -552,7 +557,7 @@
 
 
 
-/* ---- 城市卡片 ---- */
+/* ---- City card ---- */
 
 .city-card {
   position: relative;
@@ -658,7 +663,7 @@
 }
 
 /* ============================================================
-   詳細頁
+   Detail page
    ============================================================ */
 
 .detail {
@@ -695,7 +700,7 @@
   padding: 24px;
   overflow: hidden;
   box-shadow: var(--shadow-md);
-  /* 疊一層由下往上的暗色遮罩，確保白字在任何漸層上都維持對比（DESIGN.md 第 6 節） */
+  /* A bottom-up dark scrim, so white text keeps its contrast on every gradient (DESIGN.md 6) */
   background-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, 0.22) 100%), var(--gradient-cloudy);
 }
 
@@ -745,7 +750,7 @@
 .detail__temp {
   font-size: var(--text-display);
   font-weight: 800;
-  /* 大字級需要更緊的字距才不會鬆散，這是 DESIGN.md 第 2 節「溫度是視覺焦點」的落實 */
+  /* Large type needs tighter tracking. This is DESIGN.md 2, "temperature is the focal point" */
   letter-spacing: -0.045em;
   line-height: 0.95;
 }
@@ -793,7 +798,7 @@
   min-width: 0;
 }
 
-/* ---- 逐時預報 ---- */
+/* ---- Hourly forecast ---- */
 
 .hourly {
   list-style: none;
@@ -839,7 +844,7 @@
   font-weight: 600;
 }
 
-/* ---- 7 天預報：每天一列 + 溫度範圍條 ---- */
+/* ---- 7-day forecast: one row per day, with a temperature range bar ---- */
 
 .forecast {
   list-style: none;
@@ -913,7 +918,7 @@
   color: var(--text-primary);
 }
 
-/* 溫度範圍條：軌道代表「整週的最低到最高溫」，色條是這一天的範圍 */
+/* Range bar: the track spans the whole week's min-to-max, the coloured bar is this day's range */
 .forecast__track {
   position: relative;
   height: 7px;
@@ -928,7 +933,7 @@
   transition: width var(--duration-base) var(--ease-out);
 }
 
-/* ---- 今日詳細數據磚牆 ---- */
+/* ---- Today's condition tiles ---- */
 
 .stats {
   list-style: none;
@@ -984,7 +989,7 @@
   color: var(--text-secondary);
 }
 
-/* ---- 穿搭建議卡片 ---- */
+/* ---- Outfit advice card ---- */
 
 .outfit__list {
   list-style: none;
@@ -1026,10 +1031,10 @@
 }
 
 /* ============================================================
-   斷點
+   Breakpoints
    ============================================================ */
 
-/* 窄螢幕（< 1024px）：清單與詳細頁二選一，維持原本的單欄流程 */
+/* Narrow screens (< 1024px): list or detail, one at a time - the original single-column flow */
 @media (max-width: 1023px) {
   .app[data-view='list'] .app__main {
     display: none;
@@ -1053,7 +1058,7 @@
   }
 }
 
-/* 寬螢幕（≥ 1024px）：側欄 + 主內容同時可見 */
+/* Wide screens (>= 1024px): sidebar and main content visible together */
 @media (min-width: 1024px) {
   .app__header {
     padding: 12px 24px;
@@ -1067,7 +1072,7 @@
     grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
     grid-template-areas: 'sidebar main';
     align-items: stretch;
-    /* 59px ≈ sticky header 的高度，讓側欄的分隔線至少延伸滿一個畫面高 */
+    /* 59px is roughly the sticky header height, so the sidebar divider spans a full viewport */
     min-height: calc(100vh - 59px);
   }
 
@@ -1075,7 +1080,7 @@
     grid-area: sidebar;
     padding: 18px 14px 18px 24px;
     border-right: 1px solid var(--border-subtle);
-    /* 側欄自己捲動，主內容區捲動時清單不會跟著跑掉 */
+    /* The sidebar scrolls independently, so the list stays put while the main area scrolls */
     position: sticky;
     top: 59px;
     height: calc(100vh - 59px);
@@ -1087,7 +1092,7 @@
     padding: 18px 24px 32px;
   }
 
-  /* 寬螢幕下清單一直都在，返回按鈕沒有意義 */
+  /* On wide screens the list is always visible, so a back button would be meaningless */
   .detail__back {
     display: none;
   }
@@ -1102,8 +1107,9 @@
 }
 
 /*
- * 桌機（≥ 1280px）：主內容排成兩欄，把整頁高度填滿。
- * 左欄是「當下 + 逐時 + 七日」的時間軸，右欄是「數據 + 穿搭建議」的摘要。
+ * Desktop (>= 1280px): the main content splits into two columns and fills the page height.
+ * Left column is the timeline (now, hourly, seven days); right column is the summary
+ * (condition tiles and outfit advice).
  */
 @media (min-width: 1280px) {
   .detail__grid {
@@ -1134,7 +1140,7 @@
     grid-area: aside;
   }
 
-  /* 七日預報吃掉剩餘高度，避免整頁下半部留白 */
+  /* The seven-day list absorbs the remaining height, so the lower half is not left empty */
   .detail__forecast .forecast {
     height: 100%;
     justify-content: space-between;
@@ -1145,7 +1151,7 @@
   }
 }
 
-/* 超寬螢幕（≥ 1440px）：更大的呼吸空間 */
+/* Extra-wide screens (>= 1440px): more breathing room */
 @media (min-width: 1440px) {
   .app__main {
     padding: 22px 32px 40px;
@@ -1161,9 +1167,9 @@
 }
 
 /*
- * 超寬螢幕（≥ 1440px）＋ 畫面上存在 AI 聊天面板時，自動變成三欄。
- * 目前 .app__chat 尚未實作，因此這條規則不會生效，也不會留下空欄；
- * 未來只要在 .app__body 內加入 <aside class="app__chat"> 就會自動套用（見 ARCHITECTURE.md 第 9 節）。
+ * Extra-wide screens (>= 1440px) with an AI chat panel present: switch to three columns.
+ * .app__chat does not exist yet, so this rule never matches and leaves no empty column behind.
+ * Adding <aside class="app__chat"> inside .app__body is all it takes (see ARCHITECTURE.md 9).
  */
 @media (min-width: 1440px) {
   .app__body:has(.app__chat) {
@@ -1179,9 +1185,9 @@
   }
 }
 
-/* 使用者要求減少動態時，關閉所有「拿起/放下」的變形效果（index.css 已全域關閉轉場） */
+/* Reduced motion: drop the pick-up/put-down transforms (index.css already kills transitions) */
 @media (prefers-reduced-motion: reduce) {
-  /* 減少動態：不放大、不傾斜，但「跟著指標走」是拖曳的功能本身而非裝飾，必須保留 */
+  /* No scale, no tilt - but following the pointer is the feature itself, not decoration, so it stays */
   .city-row--dragging {
     transform: translateY(var(--drag-y, 0px));
   }
@@ -1198,4 +1204,169 @@
   .skeleton {
     animation: none;
   }
+}
+
+/* ============================================================
+   Day drill-down: one day's hours, reached from the forecast list
+   ============================================================ */
+
+/*
+ * The row is a grid of content, so the "open this day" control is an absolutely positioned overlay
+ * covering the whole row rather than another grid cell. That gives a large touch target and keeps
+ * the row readable as one object, while still being a real button for keyboard and screen readers.
+ */
+.forecast__row {
+  position: relative;
+}
+
+.forecast__open {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.forecast__open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/*
+ * The day view's back button returns to the city, not to the list, so unlike .detail__back it stays
+ * visible on wide screens - there is nowhere else to go back to.
+ */
+.day-detail__back {
+  align-self: flex-start;
+}
+
+.day-detail__chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.day-detail__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.day-detail__legend-swatch {
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--temp-cold);
+  opacity: 0.55;
+}
+
+.day-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.day-detail__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.day-detail__title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.day-detail__date {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.day-detail__summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.day-detail__range {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.day-detail__low {
+  font-size: var(--text-lg);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.day-detail__condition {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--text-secondary);
+}
+
+/* ---- The SVG chart ---- */
+
+/*
+ * A fixed viewBox scaled by CSS: responsive with no measurement, no resize listener and no layout
+ * effect, and text stays undistorted because the aspect ratio is preserved.
+ */
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart__line {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart__dot {
+  fill: var(--surface-raised);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.chart__temp {
+  fill: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__time,
+.chart__axis-note {
+  fill: var(--text-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__axis-note {
+  text-anchor: start;
+}
+
+.chart__bar {
+  fill: var(--temp-cold);
+  opacity: 0.55;
 }

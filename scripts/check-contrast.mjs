@@ -1,5 +1,6 @@
-// 檢查 DESIGN.md 色票是否符合 WCAG AA（一般文字 ≥ 4.5:1，大字 ≥ 3:1）。
-// 執行方式：npm run contrast（改配色時務必重跑，避免視覺調整不小心破壞無障礙需求）
+// Verify the DESIGN.md colour tokens against WCAG AA (4.5:1 for body text, 3:1 for large text).
+// Run with: npm run contrast. Always rerun after a colour change, so a visual tweak cannot quietly
+// break the accessibility requirement.
 const lin = (c) => {
   c /= 255;
   return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -45,7 +46,7 @@ check('accent-contrast on accent', '#06121F', '#4FB0FF');
 check('accent-warm on surface-raised', '#FB923C', '#141B2F');
 check('danger on surface-raised', '#FF9C8F', '#141B2F');
 
-// 天氣漸層卡片一律使用白色文字，因此漸層「最亮的那一端」才是最危險的地方。
+// Weather cards always use white text, so the lightest end of each gradient is the risky one.
 console.log('\n=== White text on the lightest stop of each weather gradient ===');
 for (const [name, hex] of [
   // Light

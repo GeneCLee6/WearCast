@@ -1,10 +1,11 @@
 /**
- * WeatherForecast：天氣資料的 Domain 型別。
- * 所有 WeatherApiClient 的實作（不論供應商）都必須回傳這個形狀（見 RULES.md LSP 段落）。
- * 若某供應商無法提供某欄位，該欄位需為 undefined，不可用假資料頂替。
+ * WeatherForecast: the Domain shape for weather data.
+ * Every WeatherApiClient implementation must return this shape regardless of vendor (see the LSP
+ * section of RULES.md). Where a vendor cannot supply a field, that field is undefined - never
+ * substituted with invented data.
  */
 
-/** 天氣狀況代碼，與供應商原始代碼脫鉤，由各 Adapter 自行映射（DIP） */
+/** Condition codes, decoupled from any vendor's own codes. Each adapter maps into these (DIP). */
 export type WeatherCondition =
   | 'clear-day'
   | 'clear-night'
@@ -19,39 +20,39 @@ export type WeatherCondition =
   | 'unknown';
 
 export interface CurrentWeather {
-  /** 觀測/取得資料的時間戳（epoch ms） */
+  /** When the observation was made or fetched (epoch ms) */
   observedAt: number;
   temperatureC: number;
-  /** 體感溫度，供應商若無此資料則為 undefined */
+  /** Feels-like temperature; undefined when the vendor does not supply it */
   feelsLikeC?: number;
   condition: WeatherCondition;
-  /** 天氣狀況文字描述（供應商原文或映射後的中文描述） */
+  /** Human-readable condition text, as supplied by the vendor */
   conditionText: string;
-  /** 降雨機率 0-100，供應商若無此資料則為 undefined */
+  /** Precipitation probability, 0-100; undefined when the vendor does not supply it */
   precipitationProbability?: number;
-  /** 相對濕度 0-100 */
+  /** Relative humidity, 0-100 */
   humidity?: number;
-  /** 風速，公尺/秒 */
+  /** Wind speed in metres per second */
   windSpeedMs?: number;
-  /** 紫外線指數，供應商若無則為 undefined */
+  /** UV index; undefined when the vendor does not supply it */
   uvIndex?: number;
-  /** 是否為夜間（供決定 clear-day / clear-night 等圖示與配色使用） */
+  /** Whether it is night, which selects clear-day versus clear-night icons and gradients */
   isDaytime: boolean;
-  /** 日出時間（epoch ms），供應商若無則為 undefined */
+  /** Sunrise (epoch ms); undefined when the vendor does not supply it */
   sunrise?: number;
-  /** 日落時間（epoch ms），供應商若無則為 undefined */
+  /** Sunset (epoch ms); undefined when the vendor does not supply it */
   sunset?: number;
-  /** 氣壓（hPa），供應商若無則為 undefined */
+  /** Pressure in hPa; undefined when the vendor does not supply it */
   pressureHpa?: number;
 }
 
 /**
- * 逐時預報的單一時間點。
- * OpenWeatherMap 免費方案的 forecast 端點本來就是「每 3 小時一筆」，
- * WeatherAPI.com 免費方案也提供逐時資料，因此這是真實資料而非補上來的假欄位。
+ * One point in an hourly forecast.
+ * OpenWeatherMap's free forecast endpoint is natively one entry every 3 hours, and WeatherAPI.com's
+ * free tier also returns hourly data, so this is real vendor data rather than an invented field.
  */
 export interface HourlyForecast {
-  /** 該時間點（epoch ms） */
+  /** The time this entry describes (epoch ms) */
   time: number;
   temperatureC: number;
   condition: WeatherCondition;
@@ -59,7 +60,7 @@ export interface HourlyForecast {
 }
 
 export interface DailyForecast {
-  /** 該日日期（ISO 8601 date, 例如 "2026-09-02"），以該城市當地時區為準 */
+  /** The date (ISO 8601, e.g. "2026-09-02") in the city local timezone */
   date: string;
   maxTemperatureC: number;
   minTemperatureC: number;
@@ -73,20 +74,38 @@ export interface DailyForecast {
 
 export interface WeatherForecast {
   cityId: string;
+  /**
+   * Seconds to add to UTC to get the city's local time.
+   *
+   * Without this, clock times are rendered in the *viewer's* timezone, so a user in Taipei sees
+   * Melbourne's 06:30 sunrise displayed as 04:30. For an app whose entire purpose is watching two
+   * cities in different timezones at once, that is a correctness bug rather than a nicety.
+   *
+   * Undefined when the provider does not report an offset, in which case the UI falls back to the
+   * viewer's timezone - the same "missing is missing" rule the rest of this type follows.
+   */
+  utcOffsetSeconds?: number;
   current: CurrentWeather;
-  /** 未來多日預報（含今日），依日期升冪排序 */
+  /** Multi-day forecast including today, sorted by date ascending */
   daily: DailyForecast[];
   /**
-   * 未來約一天內的逐時預報，依時間升冪排序。
-   * 供應商沒有逐時資料時回傳空陣列（而不是省略此欄位或塞假資料），
-   * 讓所有 Adapter 的回傳形狀維持一致（LSP，見 RULES.md 1.3）。
+   * Every hourly entry from the current hour onwards that the provider supplied, sorted ascending.
+   *
+   * This is deliberately not trimmed to the next 24 hours. The day drill-down needs the hours that
+   * belong to a chosen day, which may be several days out, and the data has already been fetched -
+   * re-requesting per day would spend quota to re-download bytes we already hold.
+   *
+   * How far it reaches is a property of the provider: Open-Meteo returns a week or more of true
+   * hourly data, OpenWeatherMap's free tier only three-hourly slots, WeatherAPI.com three days.
+   * A vendor without hourly data returns an empty array rather than omitting the field or inventing
+   * entries, so every adapter's return shape stays identical (LSP, see RULES.md 1.3).
    */
   hourly: HourlyForecast[];
-  /** 資料取得時間戳，用於快取有效期判斷 */
+  /** When this was fetched, used for cache expiry */
   fetchedAt: number;
   /**
-   * 是否為「非最新」的降級資料：API 失敗時回傳最後一次快取的結果會標記為 true，
-   * 由 Presentation 層顯示「資料可能非最新」提示（見 ARCHITECTURE.md 第 6 節）。
+   * True when this is degraded data: on API failure the last cached result is returned with this
+   * flag set, and the Presentation layer shows a may-be-out-of-date notice (ARCHITECTURE.md 6).
    */
   isStale: boolean;
 }

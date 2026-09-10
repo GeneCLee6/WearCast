@@ -31,7 +31,7 @@ function makeEntry(overrides: Partial<WeatherEntry> = {}): WeatherEntry {
 }
 
 describe('CityCard', () => {
-  it('顯示城市英文名稱、國家與四捨五入後的溫度（UI 為全英文）', () => {
+  it('shows the city name, country and rounded temperature', () => {
     render(
       <CityCard city={city} entry={makeEntry()} effectiveTheme="light" onSelect={vi.fn()} onRemove={vi.fn()} canRemove />,
     );
@@ -39,11 +39,11 @@ describe('CityCard', () => {
     expect(screen.getByText('Hsinchu')).toBeInTheDocument();
     expect(screen.getByText('Taiwan')).toBeInTheDocument();
     expect(screen.getByText('18°C')).toBeInTheDocument();
-    // UI 全英文後，卡片不應再出現中文名稱
-    expect(screen.queryByText('新竹')).not.toBeInTheDocument();
+    // The card renders the English name only; the Chinese name fields were removed from City
+    expect(screen.queryByText('Hsinchu, Taiwan')).not.toBeInTheDocument();
   });
 
-  it('載入中/錯誤/降級狀態各自顯示對應提示，不會白畫面', () => {
+  it('loading, error and stale states each show their own message, never a blank card', () => {
     const { container, rerender } = render(
       <CityCard
         city={city}
@@ -54,7 +54,7 @@ describe('CityCard', () => {
         canRemove
       />,
     );
-    // 載入中改用 skeleton 佔位（而非「載入中…」文字），避免版面在資料到達時跳動
+    // Loading uses skeletons rather than a "loading" label, so the layout does not jump when data lands
     expect(container.querySelectorAll('.skeleton').length).toBeGreaterThan(0);
 
     rerender(
@@ -82,14 +82,14 @@ describe('CityCard', () => {
     expect(screen.getByText(strings.detail.stale)).toBeInTheDocument();
   });
 
-  it('Dark Mode 下一律套用夜間漸層，不因天氣狀況混用其他漸層（DESIGN.md 第 5 節）', () => {
+  it('dark mode always uses the night gradient rather than mixing in condition gradients (DESIGN.md 5)', () => {
     const { container } = render(
       <CityCard city={city} entry={makeEntry()} effectiveTheme="dark" onSelect={vi.fn()} onRemove={vi.fn()} canRemove />,
     );
     expect(container.querySelector('.city-card')).toHaveClass('gradient-night');
   });
 
-  it('Light Mode 下依天氣狀況套用漸層', () => {
+  it('light mode applies the gradient for the current condition', () => {
     const entry = makeEntry({ forecast: makeForecast({ condition: 'heavy-rain' }) });
     const { container } = render(
       <CityCard city={city} entry={entry} effectiveTheme="light" onSelect={vi.fn()} onRemove={vi.fn()} canRemove />,
@@ -97,7 +97,7 @@ describe('CityCard', () => {
     expect(container.querySelector('.city-card')).toHaveClass('gradient-rain');
   });
 
-  it('點擊卡片主體會帶出城市 id，點擊刪除會呼叫 onRemove', async () => {
+  it('tapping the card body reports the city id, and the remove button calls onRemove', async () => {
     const onSelect = vi.fn();
     const onRemove = vi.fn();
     render(
@@ -111,7 +111,7 @@ describe('CityCard', () => {
     expect(onRemove).toHaveBeenCalledWith(city.id);
   });
 
-  it('canRemove 為 false 時不顯示刪除按鈕（清單需保留至少 1 個城市）', () => {
+  it('hides the remove button when canRemove is false (the list keeps at least one city)', () => {
     render(
       <CityCard
         city={city}

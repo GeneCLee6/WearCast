@@ -1,14 +1,15 @@
 /**
- * 所有「顯示給使用者的英文文字」集中在這裡。
+ * Every user-facing string in the app lives here.
  * Single source of truth for user-facing copy. UI is English; docs and code comments stay Chinese.
  *
- * 為什麼不裝 i18n 框架（KISS，見 RULES.md 第 3 節）：
- * 目前只有一種語言，裝 i18next 這類框架只是多一層設定與相依套件，沒有帶來任何價值。
+ * Why there is no i18n framework (KISS, RULES.md 3):
+ * there is one language today, so i18next and friends would add configuration and a dependency
+ * without buying anything.
  *
- * 但結構上有為未來的多語系留路：所有文字都經過這一個模組（元件不寫死字串），
- * 因此日後要加語言時，只需要把 `strings` 換成「依語言挑選字典」的函式並改一個
- * import，不需要回頭改每一個元件。函式型的項目（帶參數的句子）也已經是函式，
- * 不需要為了插值而改寫呼叫端。
+ * The structure still leaves the door open: every string passes through this one module and no
+ * component hardcodes copy, so adding a language means replacing `strings` with a locale-aware
+ * lookup and changing one import - not revisiting every component. Entries that take parameters are
+ * already functions, so interpolation needs no call-site rewrite either.
  */
 export const strings = {
   app: {
@@ -80,6 +81,20 @@ export const strings = {
     unavailable: 'Not available',
   },
 
+  day: {
+    back: (city: string) => `Back to ${city}`,
+    chartTitle: 'Temperature through the day',
+    hourByHour: 'Hour by hour',
+    noHourly: 'This provider does not supply hourly data this far ahead.',
+    openLabel: (day: string) => `See ${day} hour by hour`,
+  },
+
+  chart: {
+    label: (low: string, high: string, hours: number) =>
+      `Temperature curve for ${hours} hours, ranging from ${low} to ${high}`,
+    precipitationAxis: 'Chance of rain',
+  },
+
   forecast: {
     title: '7-day forecast',
     empty: 'No multi-day forecast available.',
@@ -98,7 +113,7 @@ export const strings = {
   },
 } as const;
 
-/** UV 指數的定性描述（WHO 分級），顯示在數值旁邊比裸數字好懂 */
+/** The WHO qualitative band for a UV index, which reads better beside the raw number */
 export function describeUvIndex(uvIndex: number): string {
   if (uvIndex < 3) return 'Low';
   if (uvIndex < 6) return 'Moderate';

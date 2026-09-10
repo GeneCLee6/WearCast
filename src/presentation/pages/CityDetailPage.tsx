@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowLeft, RotateCw } from 'lucide-react';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
 import { useWeatherStore } from '../../application/stores/useWeatherStore';
 import { ForecastList } from '../components/ForecastList';
+import { DayDetailPage } from './DayDetailPage';
 import { HourlyStrip } from '../components/HourlyStrip';
 import { ConditionStats } from '../components/ConditionStats';
 import { OutfitSuggestionCard } from '../components/OutfitSuggestionCard';
@@ -18,24 +19,38 @@ interface CityDetailPageProps {
   cityId: string;
   effectiveTheme: EffectiveTheme;
   onBack: () => void;
+  /** ISO date when the day drill-down is open; null shows the city view */
+  selectedDate?: string | null;
+  /** Open a day from the forecast list */
+  onSelectDay?: (date: string) => void;
+  /** Leave the day view and return to this city */
+  onBackToCity?: () => void;
 }
 
 /**
- * CityDetailPage：單一城市詳細預報頁（見 PRD.md 3.2、DESIGN.md 3.2）。
+ * CityDetailPage: the full forecast for one city (PRD.md 3.2, DESIGN.md 3.2).
  */
-export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPageProps) {
+export function CityDetailPage({
+  cityId,
+  effectiveTheme,
+  onBack,
+  selectedDate = null,
+  onSelectDay,
+  onBackToCity,
+}: CityDetailPageProps) {
   const city = useFavoriteCitiesStore((s) => s.cities.find((c) => c.id === cityId));
   const entry = useWeatherStore((s) => s.getEntry(cityId));
   const fetchWeather = useWeatherStore((s) => s.fetchWeather);
   const unit = useTemperatureUnit((s) => s.unit);
 
-  // 直接開啟詳細頁（例如分享的深層連結、重新整理）時，清單頁可能還沒抓過這個城市的資料，
-  // 因此本頁自己也要負責觸發一次載入，不能假設一定是從清單頁點進來的。
+  // Opening this page directly - a shared deep link, or a reload - means the list page may never
+  // have fetched this city, so the page triggers its own load rather than assuming it was reached
+  // by tapping a card.
   useEffect(() => {
     if (city && entry.status === 'idle') {
       fetchWeather(city);
     }
-    // 只在城市或載入狀態改變時重新檢查，避免每次 render 都重打 API
+    // Re-check only when the city or its status changes, so a render does not refetch
   }, [city, entry.status, fetchWeather]);
 
   if (!city) {
@@ -59,6 +74,19 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
 
   const isLoading = entry.status === 'loading' || entry.status === 'idle';
   const forecast = entry.forecast;
+
+  // The day view reuses this page's already-loaded forecast rather than fetching again, which is why
+  // it is rendered from here instead of being routed to independently.
+  if (selectedDate && forecast) {
+    return (
+      <DayDetailPage
+        city={city}
+        forecast={forecast}
+        date={selectedDate}
+        onBack={onBackToCity ?? onBack}
+      />
+    );
+  }
 
   return (
     <div className="detail" key={cityId}>
@@ -122,14 +150,18 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
         {forecast && forecast.hourly.length > 0 && (
           <section className="card detail__hourly">
             <h3 className="card__title">{strings.today.hourly}</h3>
-            <HourlyStrip hourly={forecast.hourly} />
+            <HourlyStrip
+              hourly={forecast.hourly}
+              now={forecast.fetchedAt}
+              utcOffsetSeconds={forecast.utcOffsetSeconds}
+            />
           </section>
         )}
 
         {forecast && (
           <section className="card detail__forecast">
             <h3 className="card__title">{strings.forecast.title}</h3>
-            <ForecastList daily={forecast.daily} />
+            <ForecastList daily={forecast.daily} onSelectDay={onSelectDay} />
           </section>
         )}
 
@@ -137,7 +169,7 @@ export function CityDetailPage({ cityId, effectiveTheme, onBack }: CityDetailPag
           {forecast && (
             <section className="card detail__conditions">
               <h3 className="card__title">{strings.today.conditions}</h3>
-              <ConditionStats current={forecast.current} />
+              <ConditionStats current={forecast.current} utcOffsetSeconds={forecast.utcOffsetSeconds} />
             </section>
           )}
 

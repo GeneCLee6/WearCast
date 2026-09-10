@@ -1,32 +1,42 @@
 /**
- * 集中讀取環境變數並提供型別化的設定物件。
- * 其餘程式碼一律透過此模組取得設定，不直接讀 `import.meta.env`（DRY，見 ARCHITECTURE.md 第 5 節 / RULES.md 第 2 節）。
+ * Reads the environment once and exposes a typed configuration object.
+ * Every other module gets configuration from here and never touches `import.meta.env` directly
+ * (DRY, ARCHITECTURE.md 5 and RULES.md 2).
  *
- * 安全性（重要）：這裡只會出現「可以公開」的設定。
- * Vite 的 `VITE_` 前綴變數會被編譯進前端 bundle，任何人都讀得到，因此 **API Key 不在此處管理**——
- * 金鑰只存在於伺服器端環境變數（WEATHER_API_KEY / WEATHERAPI_COM_KEY，無 VITE_ 前綴），
- * 由 api/weather.ts 的反向代理使用。前端要知道「金鑰有沒有設定」時，改問 /api/weather?op=status
- * （見 src/application/stores/useApiStatusStore.ts）。
+ * Security (important): only publishable configuration appears here.
+ * Vite compiles `VITE_`-prefixed variables into the client bundle where anyone can read them, so
+ * **no API key is managed in this file**. Keys exist solely as server-side variables
+ * (WEATHER_API_KEY, WEATHERAPI_COM_KEY, without the prefix) used by the api/weather.ts proxy.
+ * When the client needs to know whether a key is configured, it asks /api/weather?op=status
+ * (see src/application/stores/useApiStatusStore.ts).
  */
 
-export type WeatherProvider = 'openweathermap' | 'weatherapi';
+export type WeatherProvider = 'openmeteo' | 'openweathermap' | 'weatherapi';
 
 export interface AppConfig {
-  /** 要使用哪一個天氣供應商的 Adapter（不是機密，可安全地放在前端） */
+  /** Which weather provider adapter to use. Not a secret, so it is safe on the client. */
   weatherProvider: WeatherProvider;
   /**
-   * 是否改用假資料 Adapter（僅供本機開發肉眼驗證「有資料」的畫面）。
-   * Dev-only seam: never enabled in a production build（下方 readConfig 以 import.meta.env.DEV 強制關閉）。
+   * Whether to use the fixture adapter, so the populated UI can be checked locally without a key.
+   * A dev-only seam: readConfig below forces it off in production via import.meta.env.DEV.
    */
   useMockWeather: boolean;
 }
 
+/**
+  * Open-Meteo is the default: it needs no API key, returns genuine hourly data and a UV index, and
+  * forecasts further out than the OpenWeatherMap free tier. An unrecognised value falls back to it
+  * rather than to a provider that would then demand a key nobody configured.
+  */
 function resolveProvider(raw: string | undefined): WeatherProvider {
-  return raw === 'weatherapi' ? 'weatherapi' : 'openweathermap';
+  if (raw === 'weatherapi') return 'weatherapi';
+  if (raw === 'openweathermap') return 'openweathermap';
+  return 'openmeteo';
 }
 
 function readConfig(): AppConfig {
-  // 僅開發模式可啟用假資料；正式建置一律為 false，避免 mock 意外成為預設路徑
+  // Fixtures are only available in development. Production builds hard-code false, so mock data can
+  // never quietly become the default path.
   const useMockWeather = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK_WEATHER === 'true';
 
   return {
@@ -35,5 +45,5 @@ function readConfig(): AppConfig {
   };
 }
 
-/** App 設定單例，全專案唯一讀取 import.meta.env 的地方 */
+/** The configuration singleton - the only place in the project that reads import.meta.env */
 export const appConfig: AppConfig = readConfig();

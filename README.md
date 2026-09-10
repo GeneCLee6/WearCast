@@ -13,10 +13,24 @@ collaborators).
 React + TypeScript + Vite (PWA), Zustand for state, localStorage for persistence, Vitest for unit
 tests. The reasoning behind each choice is in `ARCHITECTURE.md` section 1.
 
-## Weather data provider: OpenWeatherMap
+## Weather data provider: Open-Meteo
 
-v1 uses **OpenWeatherMap** as the `WeatherApiClient` implementation
-(`src/data/adapters/OpenWeatherMapAdapter.ts`):
+The default is **Open-Meteo** (`src/data/adapters/OpenMeteoAdapter.ts`), which needs **no API key**.
+It was chosen over the OpenWeatherMap free tier because it fixes three limitations at once: genuine
+hourly data instead of one entry per three hours, up to 16 forecast days instead of about five, and
+a real UV index - without which three of the outfit rules could never fire on live data.
+
+Open-Meteo has no reverse geocoding endpoint, so city search and "use my current location" still run
+through OpenWeatherMap's geocoding API. That split is possible because geocoding was deliberately
+kept out of the `WeatherApiClient` interface (ISP, see `RULES.md`), which is also why
+`WEATHER_API_KEY` is still worth setting even on the default provider.
+
+Set `VITE_WEATHER_PROVIDER` to `openweathermap` or `weatherapi` to switch. Two further adapters
+exist, and swapping between them requires no change to the Domain or Presentation layers.
+
+### The previous default: OpenWeatherMap
+
+(`src/data/adapters/OpenWeatherMapAdapter.ts`)
 
 - The free tier (Current Weather + 5 day / 3-hour Forecast) has a low barrier to entry and needs no
   credit card.
@@ -112,12 +126,16 @@ in `ARCHITECTURE.md` section 3.
   **press-and-hold drag reordering** (keyboard alternative: `Alt` + `↑`/`↓`).
 - "Use my current location" adds a city from browser geolocation, with explicit messaging for denied
   permission, unsupported devices, and timeouts.
-- Current conditions plus a multi-day forecast, and outfit advice from 17 rules covering temperature,
+- Current conditions plus a multi-day forecast, and outfit advice from 18 rules covering temperature,
   rain, wind, humidity, day-to-night swing, and UV.
+- **A three-level forecast drill-down**: the city list, then one city, then a single day at
+  `/city/<id>/day/<date>` with an hourly temperature chart drawn as inline SVG.
+- **Clock times render in each city's own timezone**, so Melbourne's sunrise reads as Melbourne's
+  sunrise no matter where the viewer is.
 - Dark/light themes and a Celsius/Fahrenheit toggle, both persisted to localStorage.
 - Every city has its own URL (`/city/<id>`) so forecasts can be shared, bookmarked, and reloaded.
-- Two provider adapters: OpenWeatherMap (default) and WeatherAPI.com
-  (`VITE_WEATHER_PROVIDER=weatherapi`).
+- Three provider adapters: Open-Meteo (default, no key), OpenWeatherMap, and WeatherAPI.com,
+  selected with `VITE_WEATHER_PROVIDER`.
 - **Full-page responsive layout**: on wide screens the city sidebar and the forecast content are
   visible at the same time; narrow screens keep the single-column flow. Breakpoints and layout rules
   are in `DESIGN.md` section 3.0.
@@ -135,12 +153,12 @@ for it.
 - **Not deployed yet.** The code has been verified end-to-end against the real OpenWeatherMap API
   locally (the proxy returns live data, and the key is confirmed absent from the `dist/` bundle), but
   it has never run on Vercel.
-- OpenWeatherMap's free multi-day forecast is about 5-6 days, not a full 7 (see above);
-  WeatherAPI.com's free tier only returns 3. Neither adapter fabricates data - a shorter forecast
-  simply returns fewer entries.
+- Forecast length depends on the provider. Open-Meteo, the default, comfortably covers 7 days and
+  can go to 16. OpenWeatherMap's free tier aggregates to about 5-6, and WeatherAPI.com's to 3. No
+  adapter fabricates data - a shorter forecast simply returns fewer entries.
 - OpenWeatherMap's free endpoints provide neither a UV index nor a current-conditions precipitation
-  probability, so those fields are `undefined` and the UV outfit rules never fire while
-  OpenWeatherMap is the active provider. WeatherAPI.com does supply UV.
+  probability, so those fields are `undefined` and the UV outfit rules never fire while it is the
+  active provider. Open-Meteo (the default) and WeatherAPI.com both supply UV.
 - No custom domain has been purchased, so a deployment would land on a `*.vercel.app` URL. The steps
   for attaching your own domain are in `DEPLOY.md` section 3.
 - No automated end-to-end tests (not worth it at this project's scale - see `ARCHITECTURE.md`

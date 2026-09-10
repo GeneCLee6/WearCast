@@ -1,8 +1,9 @@
 import type { City } from '../entities/City';
 
 /**
- * FavoriteCitiesRepository：常用城市清單的讀寫介面（ISP：只管清單持久化，與 WeatherCache 分開）。
- * 由 Data 層的 LocalStorageFavoriteCitiesRepository 實作。
+ * FavoriteCitiesRepository: reading and writing the saved-city list (ISP: list persistence only,
+ * separate from WeatherCache).
+ * Implemented in the Data layer by LocalStorageFavoriteCitiesRepository.
  */
 export interface FavoriteCitiesRepository {
   load(): City[];

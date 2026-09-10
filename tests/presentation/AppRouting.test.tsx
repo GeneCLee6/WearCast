@@ -9,14 +9,15 @@ import { DEFAULT_FAVORITE_CITIES } from '../../src/shared/constants';
 import { strings } from '../../src/presentation/strings';
 
 /**
- * 路由與整頁版面的測試（PRD.md 第 7 節 v1.2：城市可分享的深層連結；DESIGN.md 3.0：響應式版面）。
+ * Tests for routing and the full-page layout (PRD.md 7, v1.2: shareable per-city deep links;
+ * DESIGN.md 3.0: the responsive layout).
  *
- * 驗證兩件「當初用 useState 切換畫面做不到」的事：直接以網址進入某個城市、
- * 以及點城市後網址會變（可複製分享／加書籤）。
+ * These cover the two things the old useState screen switch could not do: opening a city straight
+ * from a URL, and the URL changing when a city is selected so it can be copied or bookmarked.
  *
- * 注意：jsdom 不套用 media query，因此側欄與主內容區永遠同時存在於 DOM 中
- * ——這正是寬螢幕的行為；窄螢幕的「二選一顯示」是由 CSS 依 data-view 控制，
- * 這裡改為驗證 data-view 屬性有正確反映目前的畫面狀態。
+ * Note: jsdom does not apply media queries, so the sidebar and the main area are always both in the
+ * DOM - which is exactly the wide-screen behaviour. The narrow-screen "one or the other" is done in
+ * CSS from data-view, so these tests assert that data-view reflects the current view instead.
  */
 
 const hsinchu = DEFAULT_FAVORITE_CITIES[0];
@@ -31,45 +32,45 @@ function renderAt(path: string) {
   );
 }
 
-describe('App 路由', () => {
+describe('App routing', () => {
   beforeEach(() => {
     useFavoriteCitiesStore.setState({ cities: DEFAULT_FAVORITE_CITIES });
     useWeatherStore.setState({ entries: {}, fetchWeather: async () => {} });
   });
 
-  it('根路徑顯示城市清單頁', async () => {
+  it('the root path shows the city list', async () => {
     renderAt('/');
     expect(await screen.findByRole('button', { name: viewLabel(hsinchu) })).toBeInTheDocument();
   });
 
-  it('直接以 /city/<id> 進入即可看到該城市的詳細頁（深層連結）', async () => {
+  it('opening /city/<id> directly shows that city detail (deep link)', async () => {
     const { container } = renderAt(`/city/${encodeURIComponent(melbourne.id)}`);
 
     expect(await screen.findByText(strings.detail.back)).toBeInTheDocument();
-    // 詳細頁標題（h2）明確指向該城市。
-    // 改版後側欄也有一個 h2（Saved cities），因此必須連名稱一起指定，不能只用 level。
+    // The detail heading (h2) names the city. Since the redesign the sidebar has an h2 too
+    // (Saved cities), so the query has to include the name and cannot match on level alone.
     expect(screen.getByRole('heading', { level: 2, name: melbourne.nameEn })).toBeInTheDocument();
     expect(container.querySelector('.app')).toHaveAttribute('data-view', 'detail');
   });
 
-  it('寬螢幕版面下，城市清單側欄與詳細內容同時存在（DESIGN.md 3.0）', async () => {
+  it('the sidebar and the detail content coexist in the wide layout (DESIGN.md 3.0)', async () => {
     const { container } = renderAt(`/city/${encodeURIComponent(melbourne.id)}`);
 
     await screen.findByText(strings.detail.back);
     expect(container.querySelector('.app__sidebar')).toBeInTheDocument();
     expect(container.querySelector('.app__main')).toBeInTheDocument();
-    // 側欄中該城市的卡片會被標記為目前選取
+    // That city's card in the sidebar is marked as the current one
     expect(screen.getByRole('button', { name: viewLabel(melbourne) })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('尚未選擇城市時，主內容區顯示引導文字而不是空白', async () => {
+  it('with no city selected the main area shows guidance rather than blank space', async () => {
     const { container } = renderAt('/');
 
     expect(await screen.findByText(strings.detail.emptyTitle)).toBeInTheDocument();
     expect(container.querySelector('.app')).toHaveAttribute('data-view', 'list');
   });
 
-  it('點擊城市卡片後會導向該城市的網址', async () => {
+  it('selecting a city navigates to that city URL', async () => {
     const { container } = renderAt('/');
 
     await userEvent.click(await screen.findByRole('button', { name: viewLabel(melbourne) }));
@@ -78,7 +79,7 @@ describe('App 路由', () => {
     expect(container.querySelector('.app')).toHaveAttribute('data-view', 'detail');
   });
 
-  it('未知網址導回清單頁，不會白畫面', async () => {
+  it('an unknown URL falls back to the list rather than a blank screen', async () => {
     renderAt('/this/does/not/exist');
     expect(await screen.findByRole('button', { name: viewLabel(hsinchu) })).toBeInTheDocument();
   });

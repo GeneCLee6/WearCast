@@ -9,28 +9,35 @@ import { temperatureScaleVar } from '../weatherVisuals';
 
 interface ForecastListProps {
   daily: DailyForecast[];
+  /**
+   * Opens the day drill-down. Optional: when absent the rows render as plain list items, which keeps
+   * the component usable anywhere a day is not clickable.
+   */
+  onSelectDay?: (date: string) => void;
 }
 
 /**
- * 多日預報（見 DESIGN.md 3.2）。純呈現元件。
+ * The multi-day forecast (DESIGN.md 3.2). A pure presentation component.
  *
- * 版面採「每天一列」而非橫向的小方塊：每列都有溫度範圍條，
- * 讓使用者一眼就能比較「哪幾天比較冷、哪幾天溫差大」——這是單看
- * 「31° / 25°」這種裸數字讀不出來的資訊，也是 Apple Weather 採用同樣做法的原因。
+ * One row per day rather than a strip of small boxes, because each row carries a temperature range
+ * bar. That makes "which days are colder" and "which days swing the most" readable at a glance -
+ * information bare numbers like "31 / 25" simply do not convey, which is why Apple Weather uses the
+ * same treatment.
  *
- * 溫度條的位置是相對於「整週的最低到最高溫」計算的，因此各列彼此可比較。
+ * Bar positions are computed against the whole week's minimum and maximum, so rows are directly
+ * comparable with each other.
  */
-export function ForecastList({ daily }: ForecastListProps) {
+export function ForecastList({ daily, onSelectDay }: ForecastListProps) {
   const unit = useTemperatureUnit((s) => s.unit);
 
   if (daily.length === 0) {
     return <p className="forecast__empty">{strings.forecast.empty}</p>;
   }
 
-  // 整週的溫度範圍：所有溫度條共用同一個刻度，列與列之間才有可比性
+  // The week's range. Every bar shares this scale, which is what makes rows comparable.
   const weekMin = Math.min(...daily.map((day) => day.minTemperatureC));
   const weekMax = Math.max(...daily.map((day) => day.maxTemperatureC));
-  const weekSpan = Math.max(weekMax - weekMin, 1); // 避免整週同溫時除以 0
+  const weekSpan = Math.max(weekMax - weekMin, 1); // Guard against dividing by zero on a flat week
 
   return (
     <ol className="forecast">
@@ -40,6 +47,19 @@ export function ForecastList({ daily }: ForecastListProps) {
 
         return (
           <li key={day.date} className="forecast__row">
+            {/*
+              The whole row is the target rather than a small chevron: it is a large, obvious hit
+              area on touch, and it keeps the row readable as one thing rather than content plus a
+              control. When no handler is supplied the button simply is not rendered.
+            */}
+            {onSelectDay && (
+              <button
+                type="button"
+                className="forecast__open"
+                onClick={() => onSelectDay(day.date)}
+                aria-label={strings.day.openLabel(`${formatWeekday(day.date)} ${formatMonthDay(day.date)}`)}
+              />
+            )}
             <div className="forecast__day">
               <span className="forecast__weekday">{formatWeekday(day.date)}</span>
               <span className="forecast__date" data-numeric>
@@ -62,7 +82,7 @@ export function ForecastList({ daily }: ForecastListProps) {
               {formatTemperature(day.minTemperatureC, unit)}
             </span>
 
-            {/* 溫度範圍條：位置與寬度都相對於整週的最低/最高溫 */}
+            {/* Range bar: both offset and width are relative to the week's min and max */}
             <div
               className="forecast__track"
               role="img"

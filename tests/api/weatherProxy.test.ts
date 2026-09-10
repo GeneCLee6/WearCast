@@ -2,9 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildStatusResult, handleWeatherProxy, NOT_CONFIGURED_MESSAGE } from '../../api/_weatherProxy';
 
 /**
- * 天氣反向代理的測試。
- * 這一層是「API Key 不外洩」這件事的守門員，所以雖然 RULES.md 說 Presentation 不強制測試，
- * 這裡屬於安全性關鍵邏輯，必須有測試（呼應 RULES.md 第 6 節「錯了會直接傷害使用者體驗/安全」的判準）。
+ * Tests for the weather reverse proxy.
+ * This layer is the gatekeeper for "the API key never leaks". RULES.md does not mandate tests for
+ * Presentation, but this is security-critical logic and therefore must be covered - it matches the
+ * RULES.md section 6 criterion of "getting it wrong directly harms the user or their security".
  */
 
 const ENV = { WEATHER_API_KEY: 'test-key' };
@@ -18,13 +19,13 @@ function fakeFetch(body: unknown, status = 200) {
 fakeFetch.lastUrl = '';
 
 describe('handleWeatherProxy', () => {
-  it('未設定金鑰時回 503 與明確的中文訊息（不是白畫面也不是 500）', async () => {
+  it('answers 503 with an explicit message when no key is configured - not a blank screen, not a 500', async () => {
     const result = await handleWeatherProxy('/api/weather?op=current&lat=24.8&lon=120.9', {});
     expect(result.status).toBe(503);
     expect(result.body).toEqual({ code: 'not_configured', message: NOT_CONFIGURED_MESSAGE });
   });
 
-  it('把金鑰加在上游 URL 上，但回應內容完全不含金鑰', async () => {
+  it('adds the key to the upstream URL while the response contains no trace of it', async () => {
     const fetchImpl = fakeFetch({ main: { temp: 20 } });
     const result = await handleWeatherProxy('/api/weather?op=current&lat=24.8&lon=120.9', ENV, fetchImpl);
 
@@ -34,20 +35,27 @@ describe('handleWeatherProxy', () => {
     expect(JSON.stringify(result.body)).not.toContain('test-key');
   });
 
-  it('status 端點只回布林值，不回傳任何金鑰內容', async () => {
+  it('the status endpoint returns booleans only and nothing derived from a key', async () => {
     const result = await handleWeatherProxy('/api/weather?op=status', ENV);
-    expect(result.body).toEqual({ providers: { openweathermap: true, weatherapi: false }, configured: true });
+    expect(result.body).toEqual({
+      providers: { openweathermap: true, weatherapi: false, openmeteo: true },
+      configured: true,
+    });
     expect(JSON.stringify(result.body)).not.toContain('test-key');
   });
 
-  it('buildStatusResult 在完全沒設定時回報 configured=false', () => {
+  it('reports a keyless provider as ready even with no environment at all', () => {
+    // Open-Meteo needs no credential, so it is usable on a completely unconfigured server. The
+    // per-provider map is what the client actually reads (see useApiStatusStore), which is why the
+    // key-requiring providers must still report false here rather than being masked by the
+    // aggregate flag.
     expect(buildStatusResult({}).body).toEqual({
-      providers: { openweathermap: false, weatherapi: false },
-      configured: false,
+      providers: { openweathermap: false, weatherapi: false, openmeteo: true },
+      configured: true,
     });
   });
 
-  it('拒絕不合法的經緯度，避免把任意字串接到上游 URL', async () => {
+  it('rejects malformed coordinates, so no arbitrary string reaches the upstream URL', async () => {
     const fetchImpl = fakeFetch({});
     const result = await handleWeatherProxy('/api/weather?op=current&lat=abc&lon=120.9', ENV, fetchImpl);
 
@@ -55,12 +63,12 @@ describe('handleWeatherProxy', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('拒絕未知的操作與未知的供應商', async () => {
+  it('rejects unknown operations and unknown providers', async () => {
     expect((await handleWeatherProxy('/api/weather?op=hack&lat=1&lon=1', ENV)).status).toBe(400);
     expect((await handleWeatherProxy('/api/weather?op=current&provider=evil&lat=1&lon=1', ENV)).status).toBe(400);
   });
 
-  it('geocode 需要 q 參數，且會限制 limit 範圍', async () => {
+  it('geocode requires q and clamps limit to a sane range', async () => {
     expect((await handleWeatherProxy('/api/weather?op=geocode&q=', ENV)).status).toBe(400);
 
     const fetchImpl = fakeFetch([]);
@@ -68,7 +76,7 @@ describe('handleWeatherProxy', () => {
     expect(fakeFetch.lastUrl).toContain('limit=10');
   });
 
-  it('上游 429 轉成「已達查詢上限」，401 不洩漏上游錯誤細節', async () => {
+  it('turns an upstream 429 into a rate-limit message, and a 401 into one leaking no upstream detail', async () => {
     const rateLimited = await handleWeatherProxy('/api/weather?op=current&lat=1&lon=1', ENV, fakeFetch({}, 429));
     expect(rateLimited.status).toBe(429);
     expect(rateLimited.body).toMatchObject({ code: 'rate_limited' });
@@ -82,7 +90,7 @@ describe('handleWeatherProxy', () => {
     expect(JSON.stringify(unauthorized.body)).not.toContain('leak');
   });
 
-  it('上游連線失敗時不拋例外，回傳可降級處理的錯誤', async () => {
+  it('does not throw when the upstream is unreachable, returning an error the caller can degrade on', async () => {
     const failing = vi.fn(async () => {
       throw new Error('network down');
     });

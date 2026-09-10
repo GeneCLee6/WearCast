@@ -7,22 +7,24 @@ import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCiti
 import { strings } from '../strings';
 
 /**
- * AddCityForm：新增城市入口（見 PRD.md 3.1、DESIGN.md 3.1）。
- * 只透過 Application 層的 store 寫入資料，不直接碰 localStorage（SRP）。
+ * AddCityForm: the entry point for adding a city (PRD.md 3.1, DESIGN.md 3.1).
+ * Writes only through the Application-layer store and never touches localStorage directly (SRP).
  *
- * 搜尋行為（防抖式即時搜尋，不需要按按鈕）：
- *   - 邊打字邊搜尋，但延遲 SEARCH_DEBOUNCE_MS 才真正送出，避免每一個字母打一次 API。
- *   - 清空輸入框 → 立刻清掉結果清單，不留殘影佔版面。
- *   - 加入城市後 → 清空查詢與結果，任務完成就把面板收起來。
- *   - 以遞增的 requestId 丟棄過期回應：打字很快時，先送出的請求可能後回來，
- *     沒有這道防護畫面會顯示上一個關鍵字的結果（經典的 race condition）。
+ * Search behaviour - debounced live search, no button to press:
+ *   - Results update as you type, but only SEARCH_DEBOUNCE_MS after typing stops, so one API call
+ *     per keystroke never happens.
+ *   - Clearing the field clears the results immediately, leaving no stale list taking up space.
+ *   - Adding a city clears the query and the results: the task is done, so the panel collapses.
+ *   - An incrementing requestId discards stale responses. Typing quickly means an earlier request
+ *     can resolve after a later one, and without this guard the list would show results for the
+ *     previous keystroke - the classic race condition.
  */
 
-// 定位以 Domain 定義的 GeolocationProvider 介面取得（DIP，見 RULES.md 1.5）；
-// 這裡建立一次即可，實作細節（navigator.geolocation）完全封裝在 Data 層。
+// Geolocation comes through the Domain-declared GeolocationProvider interface (DIP, RULES.md 1.5).
+// One instance is enough, and navigator.geolocation stays fully encapsulated in the Data layer.
 const geolocationProvider = createBrowserGeolocationProvider();
 
-/** 打字停頓多久才送出搜尋。太短會狂打 API，太長會覺得遲鈍。 */
+/** How long typing must pause before searching. Too short hammers the API, too long feels sluggish. */
 const SEARCH_DEBOUNCE_MS = 350;
 
 export function AddCityForm() {
@@ -33,11 +35,11 @@ export function AddCityForm() {
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const addCity = useFavoriteCitiesStore((state) => state.addCity);
 
-  /** 每送出一次搜尋就 +1；回應回來時若已不是最新的一筆就整筆丟棄 */
+  /** Incremented per search. A response whose id is no longer current is discarded entirely. */
   const requestId = useRef(0);
 
   const clearSearch = useCallback(() => {
-    requestId.current += 1; // 讓仍在飛行中的回應失效
+    requestId.current += 1; // Invalidate any response still in flight
     setQuery('');
     setResults([]);
     setStatus('idle');
@@ -51,7 +53,7 @@ export function AddCityForm() {
     setInfoMessage(null);
     try {
       const found = await searchCities(term);
-      if (requestId.current !== id) return; // 已有更新的查詢，這筆過期了
+      if (requestId.current !== id) return; // A newer query exists, so this response is stale
       setResults(found);
       setStatus(found.length === 0 ? 'empty' : 'idle');
     } catch (err) {
@@ -61,9 +63,10 @@ export function AddCityForm() {
     }
   }, []);
 
-  // 防抖：查詢字串穩定下來才送出。
-  // 「清空輸入框要立刻清結果」則交給 handleQueryChange 處理，不在這裡同步 setState
-  // （effect 內同步 setState 會多觸發一輪 render，oxlint 的 set-state-in-effect 也會擋）。
+  // Debounce: only search once the query has settled.
+  // Clearing the field is handled in handleQueryChange rather than here, because a synchronous
+  // setState inside an effect triggers an extra render pass - and oxlint's set-state-in-effect
+  // rule flags it.
   useEffect(() => {
     const term = query.trim();
     if (!term) return;
@@ -73,7 +76,8 @@ export function AddCityForm() {
 
   function handleQueryChange(value: string) {
     setQuery(value);
-    // 清空（或只剩空白）時立刻收掉結果，不等防抖，也讓仍在飛行中的回應失效
+    // An empty (or whitespace-only) field clears the results immediately, without waiting for the
+    // debounce, and invalidates any response still in flight
     if (!value.trim()) {
       requestId.current += 1;
       setResults([]);
@@ -83,15 +87,16 @@ export function AddCityForm() {
   }
 
   function handleSubmit(e: React.FormEvent) {
-    // 按 Enter 時不等防抖，立刻搜尋
+    // Enter searches immediately, skipping the debounce
     e.preventDefault();
     const term = query.trim();
     if (term) void runSearch(term);
   }
 
   /**
-   * 「使用目前位置」：取得座標 → 反查城市 → 加入清單。
-   * 使用者拒絕授權、裝置不支援、定位逾時都會顯示明確訊息，不會讓畫面卡住或崩潰。
+   * "Use my current location": get coordinates, reverse-geocode them, add the city.
+   * A denied permission, an unsupported device and a timeout each produce an explicit message -
+   * never a stuck screen or a crash.
    */
   async function handleUseCurrentLocation() {
     setStatus('locating');
@@ -116,7 +121,7 @@ export function AddCityForm() {
 
   function handleAdd(city: City) {
     addCity(city);
-    // 加完就把整個搜尋面板收起來：留著其餘結果只是佔版面
+    // Collapse the whole panel once a city is added; the remaining results would only take up space
     clearSearch();
     setInfoMessage(strings.addCity.added(city.nameEn));
   }

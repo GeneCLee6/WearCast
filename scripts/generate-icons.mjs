@@ -1,5 +1,5 @@
-// 由 public/favicon.svg 產生 PWA 需要的多尺寸 PNG icon。
-// 執行方式：npm run icons（只有在改動 favicon.svg 時才需要重跑，產物已 commit 進版本控制）
+// Generate the multi-size PWA PNG icons from public/favicon.svg.
+// Run with: npm run icons. Only needed after editing favicon.svg - the outputs are committed.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,7 @@ await mkdir(outDir, { recursive: true });
 const targets = [
   { file: 'icon-192.png', size: 192, padding: 0 },
   { file: 'icon-512.png', size: 512, padding: 0 },
-  // maskable icon 需要留安全邊距，避免在 Android 圓形遮罩下被裁掉重要內容
+  // A maskable icon needs safe padding, or Android's circular mask crops the important part
   { file: 'icon-512-maskable.png', size: 512, padding: 0.1 },
   { file: 'apple-touch-icon.png', size: 180, padding: 0 },
 ];

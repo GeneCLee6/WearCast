@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { STORAGE_KEYS } from '../../shared/constants';
 
 /**
- * useTheme：Light/Dark 模式切換（見 DESIGN.md 第 5 節）。
- * 預設跟隨系統設定（prefers-color-scheme），並支援手動切換，偏好設定持久化於 localStorage。
- * 這是 Presentation 層的 UI 關注點（不影響 Domain/Data），放在 presentation/hooks 底下。
+ * useTheme: light and dark mode (DESIGN.md 5).
+ * Follows the system setting (prefers-color-scheme) by default, supports a manual override, and
+ * persists the preference to localStorage.
+ * A Presentation concern with no effect on Domain or Data, hence its home in presentation/hooks.
  */
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -20,7 +21,7 @@ function readStoredPreference(): ThemePreference {
     const raw = window.localStorage.getItem(STORAGE_KEYS.themePreference);
     if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
   } catch {
-    // localStorage 不可用時（例如隱私模式）忽略，回退為 system
+    // Ignore an unavailable localStorage (private browsing, for instance) and fall back to system
   }
   return 'system';
 }
@@ -48,7 +49,7 @@ export function useTheme() {
     try {
       window.localStorage.setItem(STORAGE_KEYS.themePreference, next);
     } catch {
-      // 寫入失敗時忽略，僅影響本次 session 的偏好記憶
+      // Ignore write failures; the only consequence is that the preference lasts this session
     }
   }, []);
 

@@ -1,189 +1,254 @@
-# WearCast 視覺設計規範（DESIGN）
+# WearCast visual design system (DESIGN)
 
-## 1. 配色系統
+## 1. Colour system
 
-配色語言參考主流天氣 App（Apple Weather、Google 天氣）的視覺印象：以天氣狀況決定主色調，搭配清楚的淺色/深色模式。
+The colour language takes its cue from mainstream weather apps (Apple Weather, Google Weather): the
+current conditions drive the dominant colour, on top of a clearly separated light and dark mode.
 
-### 1.1 天氣狀況主題色（依當前天氣切換卡片/頁面背景漸層）
+### 1.1 Weather condition themes (the gradient behind cards and hero areas)
 
-實作於 `src/index.css` 的 `--gradient-*` 變數，套用類別為 `.gradient-<condition>`，
-對應關係在 `src/presentation/weatherVisuals.ts` 的 `conditionGradientClass`。
+Implemented as the `--gradient-*` variables in `src/index.css`, applied through
+`.gradient-<condition>` classes. The mapping lives in `conditionGradientClass` in
+`src/presentation/weatherVisuals.ts`.
 
-卡片文字一律白色。**每一段漸層「較亮的那一端」都必須通過白字 4.5:1 的對比檢查**，
-由 `npm run contrast`（`scripts/check-contrast.mjs`）強制驗證——改配色後務必重跑。
+Text on these gradients is always white. **The lighter end of every gradient must pass a 4.5:1
+contrast check against white**, enforced by `npm run contrast`
+(`scripts/check-contrast.mjs`) - rerun it after any colour change.
 
-| 天氣狀況 | 色彩身分 | Light（起→迄） | Dark（起→迄） |
+| Condition | Colour identity | Light (from → to) | Dark (from → to) |
 |---|---|---|---|
-| 晴天（白天） | 飽和天藍 | `#0077C8` → `#004E96` | `#0B4C86` → `#06213F` |
-| 多雲時晴 | 青藍 | `#12718F` → `#0E4C6E` | `#0D4C63` → `#06202C` |
-| 陰天 | 藍調石板 | `#4E6699` → `#2E3C63` | `#2B3658` → `#151B2E` |
-| 雨天 | 靛藍 | `#1E40AF` → `#172554` | `#1B2F86` → `#0C1330` |
-| 雷雨 | 紫羅蘭 | `#4C1D95` → `#251046` | `#2E1065` → `#140828` |
-| 雪 | 冷調藍灰 | `#3E6E96` → `#274A6B` | `#24486B` → `#101B2A` |
-| 霧 | 中性暖灰 | `#5A5E6B` → `#3A3D47` | `#33363F` → `#1A1C22` |
-| 強風 | 墨綠 | `#0F6B5C` → `#08453B` | `#0A4438` → `#04201B` |
-| 夜間（晴朗夜空） | 深紫 | `#3B1E6E` → `#150B2E` | `#2E1B5E` → `#100A24` |
-| 日落/傍晚 | 橘紅 | `#C2410C` → `#7C2D12` | `#7A2A10` → `#2A0F08` |
+| Clear (day) | Saturated azure | `#0077C8` → `#004E96` | `#0B4C86` → `#06213F` |
+| Partly cloudy | Teal blue | `#12718F` → `#0E4C6E` | `#0D4C63` → `#06202C` |
+| Cloudy | Blue slate | `#4E6699` → `#2E3C63` | `#2B3658` → `#151B2E` |
+| Rain | Indigo | `#1E40AF` → `#172554` | `#1B2F86` → `#0C1330` |
+| Thunderstorm | Violet | `#4C1D95` → `#251046` | `#2E1065` → `#140828` |
+| Snow | Cool blue-grey | `#3E6E96` → `#274A6B` | `#24486B` → `#101B2A` |
+| Fog | Neutral warm grey | `#5A5E6B` → `#3A3D47` | `#33363F` → `#1A1C22` |
+| Windy | Deep green | `#0F6B5C` → `#08453B` | `#0A4438` → `#04201B` |
+| Night (clear sky) | Deep purple | `#3B1E6E` → `#150B2E` | `#2E1B5E` → `#100A24` |
+| Sunset / evening | Orange red | `#C2410C` → `#7C2D12` | `#7A2A10` → `#2A0F08` |
 
-**為什麼多雲時晴／陰天／霧／強風要各自給色**：這幾種是最常出現的天氣。
-早期版本把它們全部收斂到同一個灰色漸層，結果 App 大多數時候看起來都一樣、缺乏辨識度。
+**Why partly cloudy, cloudy, fog and windy each get their own colour**: these are the most common
+conditions. An earlier version collapsed all four into one grey gradient, so the app looked the same
+most of the time and had no visual identity.
 
-### 1.2 中性色／背景／文字（Light Mode）
+### 1.2 Neutrals, surfaces and text (light mode)
 
-| 用途 | 色票 |
+| Purpose | Token |
 |---|---|
-| 頁面背景 | `#EEF3FB` |
-| 卡片背景 | `#FFFFFF` |
-| 下凹表面（輸入框、進度軌） | `#E2EAF6` |
-| 主要文字 | `#0F172A` |
-| 次要文字 | `#475569` |
-| 輔助文字 | `#5B6878` |
-| 邊框/分隔線 | `#DDE5F2` |
-| 主要強調色 | `#0B6FCE` |
-| 暖色副強調（小面積 highlight） | `#C2410C` |
-| 危險/錯誤 | `#B42318` |
+| Page background | `#EEF3FB` |
+| Card surface | `#FFFFFF` |
+| Sunken surface (inputs, track backgrounds) | `#E2EAF6` |
+| Primary text | `#0F172A` |
+| Secondary text | `#475569` |
+| Muted text | `#5B6878` |
+| Borders and dividers | `#DDE5F2` |
+| Primary accent | `#0B6FCE` |
+| Warm secondary accent (small highlights) | `#C2410C` |
+| Danger / error | `#B42318` |
 
-### 1.3 中性色／背景／文字（Dark Mode）
+### 1.3 Neutrals, surfaces and text (dark mode)
 
-深色模式是獨立設計，不是把淺色反轉。底色偏深藍而非中性黑，讓天氣漸層疊上去仍有空氣感。
+Dark mode is designed independently, not derived by inverting light mode. The base leans deep blue
+rather than neutral black, so the weather gradients layered on top keep a sense of atmosphere.
 
-| 用途 | 色票 |
+| Purpose | Token |
 |---|---|
-| 頁面背景 | `#080C18` |
-| 卡片背景 | `#141B2F` |
-| 下凹表面 | `#05090F` |
-| 主要文字 | `#E8EEF9` |
-| 次要文字 | `#A7B4CC` |
-| 輔助文字 | `#8593AE` |
-| 邊框/分隔線 | `#263050` |
-| 主要強調色 | `#4FB0FF` |
-| 暖色副強調 | `#FB923C` |
-| 危險/錯誤 | `#FF9C8F` |
+| Page background | `#080C18` |
+| Card surface | `#141B2F` |
+| Sunken surface | `#05090F` |
+| Primary text | `#E8EEF9` |
+| Secondary text | `#A7B4CC` |
+| Muted text | `#8593AE` |
+| Borders and dividers | `#263050` |
+| Primary accent | `#4FB0FF` |
+| Warm secondary accent | `#FB923C` |
+| Danger / error | `#FF9C8F` |
 
-### 1.4 溫度刻度（預報溫度區間條的漸層）
+### 1.4 Temperature scale (the gradient inside forecast range bars)
 
-| 級距 | Light | Dark |
+| Band | Light | Dark |
 |---|---|---|
-| 冷 | `#2E9BE6` | `#56B3F0` |
-| 涼 | `#22C08A` | `#45D3A0` |
-| 暖 | `#F5A524` | `#FFC061` |
-| 熱 | `#F2542D` | `#FF7A52` |
+| Cold | `#2E9BE6` | `#56B3F0` |
+| Cool | `#22C08A` | `#45D3A0` |
+| Warm | `#F5A524` | `#FFC061` |
+| Hot | `#F2542D` | `#FF7A52` |
 
-## 2. 字體排版
+## 2. Typography
 
-- 字體家族：系統預設字體（`-apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif`），個人專案不需要額外載入自訂字型，兼顧中英文顯示品質與載入效能。
-- 字級層級：
+**Inter Variable, self-hosted** through `@fontsource-variable/inter`, with a system fallback stack.
+It is bundled rather than loaded from the Google Fonts CDN on purpose: WearCast is a PWA, and a CDN
+font request fails offline, dropping an installed app back to system fonts.
 
-| 元素 | 字級 | 字重 |
+All numeric readouts use `font-variant-numeric: tabular-nums` so digits keep a constant width and the
+layout does not jitter as values change.
+
+Scale tokens (defined in `src/index.css`):
+
+| Token | Size | Used for |
 |---|---|---|
-| 當前溫度數字（主要視覺焦點） | 56–64px | Bold / 700 |
-| 城市名稱（詳細頁標題） | 24px | Semibold / 600 |
-| 天氣描述文字（如「多雲時晴」） | 16px | Regular / 400 |
-| 次要資訊（降雨機率、濕度、風速標籤） | 13–14px | Regular / 400，色彩使用次要文字色 |
-| 城市清單卡片中的城市名 | 18px | Semibold / 600 |
-| 城市清單卡片中的溫度 | 32px | Bold / 700 |
-| 穿搭建議文字 | 15px | Medium / 500 |
+| `--text-display` | 4.25rem | The current temperature - the focal point of the screen |
+| `--text-2xl` | 1.75rem | City name on the detail page |
+| `--text-xl` | 1.375rem | Temperature on a city card |
+| `--text-lg` | 1.125rem | City name on a card, section headings |
+| `--text-base` | 0.9375rem | Body copy, outfit advice |
+| `--text-sm` | 0.8125rem | Secondary data labels (humidity, wind, precipitation) |
+| `--text-xs` | 0.75rem | Overline labels, footnotes |
 
-原則：**溫度數字永遠是畫面上視覺權重最高的元素**，天氣描述與其他數據為次要資訊，避免所有文字等重造成畫面失焦。
+The governing principle: **the temperature always carries the most visual weight on screen.**
+Condition text and supporting data are deliberately lighter, so nothing competes with it.
 
-## 3. 主要畫面配置
+## 3. Screen layouts
 
-### 3.0 響應式版面系統（整頁版面）
+### 3.0 Responsive layout system (full page)
 
-**設計原則：不把內容鎖在畫面中央的窄欄。** WearCast 預期會持續擴充（多城市、更多天氣數據、
-未來的 AI 聊天面板），因此版面以「整頁 app shell」為基礎，在寬螢幕上真正用到橫向空間。
+**Design principle: content is never locked into a narrow centre column.** WearCast is expected to
+keep growing (more cities, more data, an AI chat panel later), so the layout is built as a full-page
+app shell that genuinely uses horizontal space on wide screens.
 
-**斷點：**
+**Breakpoints:**
 
-| 斷點 | 版面 | 說明 |
+| Breakpoint | Layout | Notes |
 |---|---|---|
-| `< 1024px`（手機、直立平板） | **單欄堆疊** | 清單與詳細頁二選一顯示，維持原本的 PWA 手機流程，含「← 返回城市清單」 |
-| `≥ 1024px`（桌機、橫向平板） | **兩欄**：側欄 + 主內容 | 常用城市側欄固定在左，右側顯示選中城市；兩者同時可見，不需來回切換畫面 |
-| `≥ 1280px` | 主內容區再分兩欄 | 左：當前天氣 + 多日預報；右：詳細數據 + 穿搭建議卡片 |
-| `≥ 1440px`（且存在聊天面板時） | **三欄**：側欄 + 主內容 + 右側面板 | 保留給未來的 AI 聊天面板（見 `ARCHITECTURE.md` 第 9 節），目前未實作 |
+| `< 1024px` (phones, portrait tablets) | **Single column** | List and detail are mutually exclusive, preserving the original PWA phone flow with a "Back to cities" link |
+| `>= 1024px` (desktop, landscape tablets) | **Two columns**: sidebar + main | The saved-city sidebar is pinned left, the selected city fills the right. Both visible at once, no screen switching |
+| `>= 1280px` | Main content splits in two | Left: current conditions, hourly, seven-day forecast. Right: condition tiles and outfit advice |
+| `>= 1440px` (only with a chat panel present) | **Three columns**: sidebar + main + panel | Reserved for the AI chat panel (see `ARCHITECTURE.md` section 9); not implemented yet |
 
-**版面區域（CSS Grid areas）：**
+**Grid areas:**
 
 ```
-≥1024px                       ≥1440px（未來加入 AI 聊天面板後）
-┌──────── header ─────────┐   ┌────────── header ──────────┐
-│ sidebar │     main      │   │ sidebar │  main  │  chat   │
-│ (城市清單) │ (預報+穿搭建議) │   │        │        │ (AI 對話) │
-└─────────┴───────────────┘   └────────┴────────┴─────────┘
+>=1024px                          >=1440px (once an AI chat panel exists)
+┌──────── header ─────────┐       ┌────────── header ──────────┐
+│ sidebar │     main      │       │ sidebar │  main  │  chat   │
+│ (cities)│ (forecast +   │       │         │        │  (AI)   │
+│         │  advice)      │       │         │        │         │
+└─────────┴───────────────┘       └─────────┴────────┴─────────┘
 ```
 
-- `header`：sticky 置頂，含 App 標題、°C/°F 切換、深色模式切換。
-- `sidebar`：`position: sticky` 且自行捲動，主內容捲動時清單不會跟著移動。
-- 目前選中的城市卡片以強調色外框（`--color-accent`）標示，並加上 `aria-current="page"`。
-- 尚未選擇城市時（`/` 路徑且為寬螢幕），主內容區顯示引導空狀態，而非空白。
+- `header`: sticky, containing the app title, the °C/°F toggle and the theme toggle.
+- `sidebar`: sticky and independently scrollable, so the list stays put while the main area scrolls.
+- The selected city card is outlined in the accent colour and carries `aria-current="page"`.
+- With no city selected on a wide screen (the `/` route), the main area shows a guiding empty state
+  rather than blank space.
 
-**擴充方式（重要）：** 第三欄不是預先切出來的空欄（那會在還沒有內容時留下明顯空洞）。
-CSS 以 `.app__body:has(.app__chat)` 偵測——未來只要在 `.app__body` 內加入
-`<aside className="app__chat">`，寬螢幕會自動從兩欄變成三欄，**不需要重寫版面**。
+**How the third column arrives (important):** it is not a pre-cut empty column - that would leave an
+obvious hole before there is anything to put in it. The CSS uses `.app__body:has(.app__chat)`, so
+adding `<aside className="app__chat">` inside `.app__body` switches wide screens from two columns to
+three automatically, **with no layout rewrite**.
 
-**手機不可退步：** 任何寬螢幕的版面調整都必須確認 `< 1024px` 的單欄流程沒有受影響
-（WearCast 是 PWA，主要使用情境仍是手機）。
+**Mobile must not regress:** any wide-screen layout change must be verified against the `< 1024px`
+single-column flow. WearCast is a PWA and the phone remains the primary context.
 
-### 3.1 常用城市清單頁（寬螢幕時即左側側欄）
+### 3.1 Saved cities (the left sidebar on wide screens)
 
-- 卡片式列表（可上下捲動），每張卡片對應一個常用城市，內容：
-  - 左側：城市名稱（中/英文，如「新竹 Hsinchu」）
-  - 中央或右側：目前溫度（大字級）＋天氣圖示
-  - 卡片背景依該城市當前天氣狀況套用對應主題漸層（見 1.1 節）
-- 卡片支援拖曳排序（對應 `PRD.md` 的城市排序需求），並提供刪除操作。
-  - 拖曳把手位於卡片左側，寬 28px、最小高度 44px（觸控目標建議尺寸），平時為半透明、
-    hover/focus 時才明顯，避免在側欄中喧賓奪主。
-  - 同時支援鍵盤 ↑ ↓ 移動，作為無法拖曳時的替代操作。
-- 清單上方提供「新增城市」入口（搜尋框）與「📍 使用目前位置」。
+- A scrollable list of cards, one per saved city:
+  - City name and country, in English.
+  - Current temperature at a large size, with the weather icon.
+  - The card background uses the gradient for that city's current conditions (section 1.1).
+- Cards can be reordered by **pressing and holding the card itself** - there is no drag handle. A
+  short tap opens the detail view instead.
+  - Picking a card up scales it slightly, tilts it and raises its shadow, so it visibly leaves the
+    plane of the list. The other cards animate out of the way, and the card settles back into its
+    slot on release.
+  - Touch uses a long press to start a drag. `touch-action` deliberately stays at its default so a
+    finger can still scroll the list; moving before the long press completes is treated as a scroll.
+  - `Alt` + `↑`/`↓` is the keyboard equivalent. `Alt` is required so plain arrow keys keep their
+    normal focus behaviour.
+- Above the list: a search field for adding a city (debounced, live results) and "Use my current
+  location".
 
-### 3.2 單一城市詳細預報頁（寬螢幕時即右側主內容區）
+### 3.2 City detail (the main content area on wide screens)
 
-- 頂部：城市名稱、目前溫度、天氣描述、體感溫度、當前天氣主題漸層背景。
-- 中段：**多日預報橫向列表**（可左右滑動），每個項目顯示：星期/日期、天氣圖示、最高/最低溫、降雨機率。
-- 詳細數據區塊（濕度、風速，以圖示＋數字並排呈現）。
-- 穿搭建議卡片（見 3.3）。
-- 排列方式依斷點不同（見 3.0）：
-  - `< 1280px`：由上到下依序堆疊（頂部 → 預報 → 數據 → 穿搭建議）。
-  - `≥ 1280px`：左欄放「頂部 + 多日預報」，右欄放「詳細數據 + 穿搭建議」，避免長內容一路往下拉。
-- 「← 返回城市清單」按鈕只在 `< 1024px` 顯示；寬螢幕的側欄一直都在，返回按鈕沒有意義。
+- Hero: city name, current temperature, condition text, feels-like temperature, over the current
+  condition gradient.
+- Hourly strip for the next 24 hours, horizontally scrollable.
+- **Seven-day forecast, one row per day**: weekday and date, weather icon, precipitation
+  probability, and a temperature range bar. The bar's track represents the whole week's minimum to
+  maximum, and the coloured segment is that day's range, so days can be compared at a glance -
+  something bare "31° / 25°" numbers cannot convey.
+- Condition tiles: feels-like, humidity, wind, pressure, sunrise and sunset.
+- The outfit advice card (section 3.3).
+- Arrangement varies by breakpoint (section 3.0):
+  - `< 1280px`: stacked top to bottom.
+  - `>= 1280px`: left column holds the hero, hourly strip and seven-day forecast; right column holds
+    the condition tiles and outfit advice, so the page does not become one long scroll.
+- The "Back to cities" link only appears below 1024px. On wide screens the sidebar is always present,
+  so a back button would be meaningless.
 
-### 3.3 穿搭建議卡片
+### 3.3 Outfit advice card
 
-- 獨立卡片區塊，與天氣數據視覺上明確分隔（不同背景色或陰影卡片）。
-- 內容：一個或多個「圖示 + 文字」建議項目並排或條列，例如：
-  - 外套圖示 + 「建議攜帶薄外套」
-  - 雨傘圖示 + 「降雨機率高，記得帶傘」
-  - 太陽眼鏡圖示 + 「紫外線強，注意防曬」
-- 卡片背景可用中性淺色（Light: `#FFFFFF`，Dark: `#1E212B`）搭配強調色的圖示，避免與天氣主題漸層混淆。
+- Its own card, visually separated from the weather data by surface colour and shadow.
+- Content: a list of "icon + text" items, for example:
+  - Jacket icon + "Warm by day, cool after dark - bring a light jacket for the evening"
+  - Umbrella icon + "80% chance of rain - take an umbrella"
+  - Sunscreen icon + "High UV - wear sunscreen and sunglasses"
+- The card uses a neutral surface (light `#FFFFFF`, dark `#141B2F`) with accent-coloured icons, so it
+  never competes with the weather gradients.
 
-## 4. Icon／圖示風格
+### 3.4 Day drill-down and the hourly chart
 
-- 統一採用**線性圖示（outline style）**為主，天氣狀況圖示可用填色版本以增加辨識度與視覺重量（線性+局部填色混合，類似 Apple Weather 風格）。
-- 圖示需與天氣狀況一一對應，基本清單：
+Tapping a row in the seven-day forecast opens that day at `/city/<id>/day/<date>`. The whole row is
+the target rather than a small chevron: it is a large hit area on touch, and it keeps the row
+readable as one object instead of content plus a control.
 
-| 天氣狀況 | 圖示 |
-|---|---|
-| 晴天（白天） | 太陽 |
-| 晴天（夜晚） | 月亮＋星星 |
-| 多雲時晴 | 太陽＋雲 |
-| 陰天 | 雲 |
-| 小雨 | 雲＋細雨滴 |
-| 大雨/雷雨 | 雲＋密集雨滴／閃電 |
-| 強風 | 風/旗幟符號 |
+The day view shows the temperature curve for that day as **inline SVG**, hand-written rather than
+charted by a library. The data is one series plus a row of precipitation bars, and every colour has
+to come from the design tokens to work in both themes - a charting library would add roughly a
+hundred kilobytes to a PWA bundle and then need overriding to match those tokens anyway.
 
-- 穿搭建議圖示：外套、雨傘、太陽眼鏡、圍巾、短袖 T-shirt，風格與天氣圖示一致（線性為主）。
-- 建議使用開源圖示庫（如 Lucide Icons 或 Phosphor Icons），避免自行繪製造成維護負擔（呼應 `RULES.md` 的 KISS 原則）。
+- The `viewBox` is fixed at 720x240 and the element scales with CSS, so the chart is responsive with
+  no measurement, no resize listener and no layout effect. Text stays undistorted because the aspect
+  ratio is preserved.
+- The curve is a cubic path whose control points sit at the horizontal midpoint of each segment.
+  That prevents overshoot past a local minimum or maximum, which matters because an overshoot would
+  draw a temperature the forecast never predicted.
+- Temperature and time are labelled every third point, so 24 hours does not become 24 overlapping
+  labels.
+- Precipitation bars are drawn only where a probability exists and is above zero. An undefined
+  probability is not zero, and a zero-height bar would assert a forecast the provider never made.
+- The precipitation legend sits in the card heading rather than inside the SVG, where it collided
+  with the hour labels.
 
-## 5. 深色模式與淺色模式切換原則
+## 4. Icons
 
-- 預設跟隨系統設定（`prefers-color-scheme`），並在設定頁提供手動切換選項（對應 `PRD.md` 的選配功能）。
-- 切換時僅改變中性色（背景、文字、邊框，見 1.2、1.3 節），**天氣狀況主題色的漸層邏輯維持一致**，但夜間模式下所有天氣狀況卡片一律套用「夜間模式」配色（1.1 節），不因為白天/夜晚以外的天氣狀況而混用其他漸層。
-- 深色模式下需確認天氣圖示的填色版本在深色背景上仍有足夠對比（必要時圖示外框改用淺色描邊）。
+Two icon sets, both open source, chosen so nothing has to be drawn by hand (per the KISS section of
+`RULES.md`):
 
-## 6. 無障礙（色彩對比）注意事項
+- **Weather conditions**: Meteocons via `@bybas/weather-icons`. These are purpose-built weather
+  icons, rendered as SVG.
+- **UI affordances** (search, close, location, back, theme, humidity, wind, pressure, sunrise,
+  sunset, and the outfit advice icons): `lucide-react`, a consistent outline set.
 
-- 主要文字與背景對比需符合 WCAG AA 標準（一般文字對比度 ≥ 4.5:1）：
-  - Light Mode 主要文字 `#1A1D29` 對 `#FFFFFF` 卡片背景：對比度充足。
-  - Dark Mode 主要文字 `#F2F3F5` 對 `#1E212B` 卡片背景：對比度充足。
-- 避免僅用顏色傳達資訊（例如高溫警示不能只靠橙色色塊，需搭配文字或圖示，如溫度計圖示＋數字）。
-- 天氣主題漸層背景上疊加白色文字時，需確認漸層較深的一端（如雨天 `#1A237E`）仍能維持文字可讀性；必要時在文字下方加低透明度深色遮罩以提升對比。
+Emoji are deliberately not used. Beyond looking inconsistent with a designed interface, emoji render
+completely differently on Windows, macOS and Android, which makes them a cross-platform correctness
+problem rather than only an aesthetic one.
+
+Condition-to-icon mapping is centralised in `src/presentation/components/WeatherIcon.tsx`, so the
+Domain layer never knows an icon exists.
+
+## 5. Light and dark mode
+
+- The default follows the system setting (`prefers-color-scheme`), with a manual toggle in the
+  header. The choice is persisted in localStorage.
+- `useTheme` writes the *resolved* theme to `data-theme` on the root element, so CSS only ever has to
+  handle `light` or `dark`. The `prefers-color-scheme` block in `index.css` exists purely to style
+  the first paint before JavaScript runs; its values are copied from the `[data-theme='dark']` block
+  and the two must be kept in sync.
+- Switching changes the neutral tokens (sections 1.2 and 1.3). In dark mode every city card uses the
+  night gradient rather than its condition gradient, so the sidebar reads as one calm surface instead
+  of a patchwork of bright colours at night.
+- Weather icons must retain enough contrast on dark surfaces.
+
+## 6. Accessibility (colour contrast)
+
+- Body text must meet WCAG AA (4.5:1) against its background. Verified by `npm run contrast`, which
+  fails the build script if any pair falls short:
+  - Light: primary text `#0F172A` on the card surface `#FFFFFF` - 17.85:1.
+  - Dark: primary text `#E8EEF9` on the card surface `#141B2F` - 14.69:1.
+  - White on the lightest end of every weather gradient - the tightest is clear-day `#0077C8` at
+    4.70:1, which is why that value cannot be brightened further.
+- Never convey information by colour alone. A heat warning pairs the colour with text and an icon,
+  never a coloured block on its own.
+- White text over a weather gradient additionally sits above a bottom-up dark scrim, so contrast
+  holds even where a photo-like gradient lightens.

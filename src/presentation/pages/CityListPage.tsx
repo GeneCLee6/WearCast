@@ -10,18 +10,19 @@ import { strings } from '../strings';
 interface CityListPageProps {
   effectiveTheme: EffectiveTheme;
   onSelectCity: (cityId: string) => void;
-  /** 寬螢幕版面下清單與詳細頁同時可見，需要標示出目前正在看哪一個城市 */
+  /** On wide screens the list and detail are both visible, so the current city must be marked */
   selectedCityId?: string | null;
 }
 
 const EMPTY_ENTRY = { status: 'idle' as const, forecast: null, outfitSuggestion: null, error: null };
 
 /**
- * CityListPage：常用城市清單頁（見 PRD.md 3.1、DESIGN.md 3.1）。
- * 只負責渲染與使用者互動，資料一律來自 Application 層的 store（見 ARCHITECTURE.md 2.1）。
+ * CityListPage: the saved-city list (PRD.md 3.1, DESIGN.md 3.1).
+ * Rendering and interaction only; all data comes from Application-layer stores (ARCHITECTURE.md 2.1).
  *
- * 排序：拖曳互動由 useDragReorder 處理（純 UI 關注點），實際的排序規則與持久化
- * 仍由 Domain 的 ManageFavoriteCities.reorder 負責（見 CLAUDE.md 的功能對照表）。
+ * Ordering: the drag interaction lives in useDragReorder (a pure UI concern), while the ordering
+ * rules and persistence stay in the Domain use case ManageFavoriteCities.reorder (see the feature
+ * table in CLAUDE.md).
  */
 export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = null }: CityListPageProps) {
   const cities = useFavoriteCitiesStore((s) => s.cities);
@@ -35,7 +36,8 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
 
   const handleReorder = useCallback(
     (orderedIds: string[]) => {
-      // 順序沒變就不寫入，避免每次拖曳結束都白寫一次 localStorage
+      // Skip the write when the order is unchanged, so a drag that lands where it started does not
+      // touch localStorage
       if (orderedIds.length === cityIds.length && orderedIds.every((id, i) => id === cityIds[i])) return;
       reorderCities(orderedIds);
     },
@@ -52,7 +54,7 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
         fetchWeather(city);
       }
     }
-    // 只依 cities 變化重新檢查，避免 entries 更新造成無限迴圈
+    // Re-check only when cities change; depending on entries would loop forever
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cities]);
 
@@ -80,7 +82,8 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
             .join(' ');
 
           return (
-            // 整張卡片就是拖曳對象：輕點開詳細頁、按住拖曳（見 useDragReorder 的說明）
+            // The whole card is the drag target: tap to open, press and hold to drag
+            // (see useDragReorder)
             <div
               key={city.id}
               ref={(element) => registerItem(city.id, element)}
