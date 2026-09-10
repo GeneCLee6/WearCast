@@ -81,6 +81,22 @@ export const strings = {
     unavailable: 'Not available',
   },
 
+  chat: {
+    title: 'Ask about the weather',
+    open: 'Ask the assistant',
+    close: 'Close the assistant',
+    placeholder: 'What should I wear tomorrow?',
+    send: 'Send',
+    thinking: 'Checking the forecast…',
+    intro: 'Ask in plain language. Answers come from the same forecast and the same outfit rules the rest of the app uses.',
+    examples: [
+      'What should I wear in Melbourne tomorrow?',
+      'Which day this week is best for being outdoors?',
+      'Do I need an umbrella today?',
+    ],
+    footnote: 'The assistant reads your saved cities only, and never invents weather it has not looked up.',
+  },
+
   day: {
     back: (city: string) => `Back to ${city}`,
     chartTitle: 'Temperature through the day',

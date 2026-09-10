@@ -258,9 +258,17 @@ Worked examples are in `RULES.md`.
 
 ## 9. v2 plan: where an AI chat / search agent belongs
 
-> Status: **not implemented**. This section only describes which layer each piece would live in.
-> There is no AI code and no LLM SDK in the repository today. The product requirements are in
-> `PRD.md` section 8.
+> Status: **implemented.** This section described the intended placement before the work started,
+> and the implementation followed it. `docs/AI_ARCHITECTURE.md` is the walkthrough of what exists;
+> the product requirements are in `PRD.md` section 8.
+>
+> What was actually built, against the plan below: `ChatMessage` and `ChatCompletionClient` in
+> Domain, `ServerChatAdapter` in Data, `useChatStore` in Application, `ChatPanel` in Presentation,
+> and `api/_chatProxy.ts` plus `api/_chatTools.ts` on the server. The one deviation is that there is
+> no `AnswerWeatherQuestion` Domain use case: the tool loop lives server-side, where the credentials
+> and the weather proxy already are, so putting the orchestration in the browser would have meant a
+> network round trip per tool call for no benefit. The Domain still owns the contract and the rules
+> the tools call.
 
 ### 9.1 Why write this down now
 

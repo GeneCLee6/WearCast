@@ -7,6 +7,7 @@ import { CityDetailPage } from './presentation/pages/CityDetailPage';
 import { useTheme } from './presentation/hooks/useTheme';
 import { useTemperatureUnit } from './presentation/hooks/useTemperatureUnit';
 import { useApiStatusStore } from './application/stores/useApiStatusStore';
+import { ChatPanel } from './presentation/components/ChatPanel';
 import { strings } from './presentation/strings';
 
 /**
@@ -140,10 +141,12 @@ export default function App() {
         </main>
 
         {/*
-          Reserved slot for the future AI chat panel (ARCHITECTURE.md section 9):
-          adding <aside className="app__chat"> here is enough for wide screens to go from two
-          columns to three. No AI feature is implemented yet.
+          The AI assistant occupies the third grid column reserved in DESIGN.md 3.0. Because the CSS
+          keys off `.app__body:has(.app__chat)`, mounting it here was the whole layout change - the
+          grid goes from two columns to three on its own, and collapses again while the panel is
+          closed.
         */}
+        <ChatPanel activeCityId={selectedCityId} />
       </div>
     </div>
   );

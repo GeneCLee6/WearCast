@@ -1,5 +1,7 @@
-import type { OutfitAdviceItem, OutfitSuggestion } from '../entities/OutfitSuggestion';
-import type { WeatherForecast } from '../entities/WeatherForecast';
+// Explicit .ts extensions: this module is imported by the server functions as well as the browser
+// app, and Vite's native config loader requires them on that path (same reason api/ uses them).
+import type { OutfitAdviceItem, OutfitSuggestion } from '../entities/OutfitSuggestion.ts';
+import type { WeatherForecast } from '../entities/WeatherForecast.ts';
 
 /**
  * GenerateOutfitSuggestion: a pure function from WeatherForecast to OutfitSuggestion.

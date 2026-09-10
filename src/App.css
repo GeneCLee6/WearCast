@@ -6,8 +6,8 @@
  *   < 1024px: single column; the list and the detail view are mutually exclusive, driven by
  *             .app[data-view].
  *   >= 1024px: two columns (sidebar + main content), both visible at once.
- *   >= 1440px with an .app__chat element present: three columns automatically. That is the reserved
- *             slot for the future AI chat panel, which is not implemented yet.
+ *   >= 1440px with an .app__chat element present: three columns automatically. That is where the AI
+ *             assistant sits; below that width it becomes a floating panel instead.
  */
 
 /* ============================================================
@@ -1168,8 +1168,9 @@
 
 /*
  * Extra-wide screens (>= 1440px) with an AI chat panel present: switch to three columns.
- * .app__chat does not exist yet, so this rule never matches and leaves no empty column behind.
- * Adding <aside class="app__chat"> inside .app__body is all it takes (see ARCHITECTURE.md 9).
+ * The rule keys off :has(), so it matches only while the assistant panel is actually open. Closing
+ * the panel removes .app__chat from the DOM and the grid collapses back to two columns on its own -
+ * no empty third column left behind.
  */
 @media (min-width: 1440px) {
   .app__body:has(.app__chat) {
@@ -1369,4 +1370,221 @@
 .chart__bar {
   fill: var(--temp-cold);
   opacity: 0.55;
+}
+
+/* ============================================================
+   AI assistant panel
+   ============================================================ */
+
+/*
+ * Two very different shapes for the same component.
+ *
+ * On wide screens the panel is the third grid column reserved in DESIGN.md 3.0 - a sibling of the
+ * sidebar and main content, always in view.
+ *
+ * Below 1440px there is no room for a third column, so it becomes a floating sheet anchored to the
+ * bottom-right, and a small launcher button when closed. The alternative - squeezing a third column
+ * onto a phone - would push the forecast off screen, and the forecast is what people came for.
+ */
+
+.chat-launcher {
+  position: fixed;
+  inset-block-end: 18px;
+  inset-inline-end: 18px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-md);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.chat-launcher:hover {
+  background: var(--accent-hover);
+}
+
+.chat-launcher:active {
+  transform: translateY(1px);
+}
+
+.chat {
+  position: fixed;
+  inset-block-end: 18px;
+  inset-inline-end: 18px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 36px));
+  max-height: min(560px, calc(100vh - 100px));
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-lift);
+}
+
+.chat__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-block-end: 10px;
+}
+
+.chat__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.chat__transcript {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-inline-end: 4px;
+}
+
+.chat__intro-text {
+  margin: 0 0 10px;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.chat__examples {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.chat__example {
+  width: 100%;
+  text-align: start;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.chat__example:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.chat__example:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.chat__message {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  max-width: 92%;
+}
+
+.chat__message--user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  border-end-end-radius: var(--radius-sm);
+}
+
+.chat__message--assistant {
+  align-self: flex-start;
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  border-end-start-radius: var(--radius-sm);
+}
+
+.chat__message--thinking {
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.chat__error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  background: var(--warning-surface);
+  color: var(--warning-text);
+  font-size: var(--text-sm);
+}
+
+.chat__form {
+  display: flex;
+  gap: 8px;
+  margin-block-start: 10px;
+}
+
+.chat__input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-base);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+}
+
+.chat__input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.chat__send {
+  flex: 0 0 auto;
+  padding-inline: 13px;
+}
+
+.chat__footnote {
+  margin: 8px 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+/*
+ * From 1440px the panel stops floating and becomes the third column proper, sitting in the grid
+ * alongside the sidebar and main content.
+ */
+@media (min-width: 1440px) {
+  .chat {
+    position: static;
+    width: auto;
+    max-height: none;
+    box-shadow: none;
+  }
+
+  .chat-launcher {
+    inset-block-end: 22px;
+    inset-inline-end: 22px;
+  }
 }

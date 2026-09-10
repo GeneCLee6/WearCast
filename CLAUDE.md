@@ -63,10 +63,19 @@ sections 2 and 3.
 - The layout is full-page responsive (sidebar + main content); breakpoints and regions are defined in
   `DESIGN.md` section 3.0. **Before changing anything in the wide-screen layout, confirm the
   single-column flow below 1024px does not regress** — that is the primary PWA use case.
-- **Next direction (not built yet)**: growing into an AI chat and search agent. Requirements are in
-  `PRD.md` section 8 and the architectural placement is in `ARCHITECTURE.md` section 9. There is no
-  AI code and no LLM SDK dependency in the repository today; the layout and the `api/` skeleton
-  simply leave room for it.
+- **The AI assistant is implemented** (`/api/chat`, `ChatPanel`). It uses the Anthropic Messages API
+  with tool calling; the model never fetches anything itself. `docs/AI_ARCHITECTURE.md` is the
+  walkthrough - read it before changing anything in `api/_chatProxy.ts` or `api/_chatTools.ts`.
+  - `ANTHROPIC_API_KEY` is server-side only, like every other key. Without it the endpoint returns
+    503 and the rest of the app is unaffected.
+  - **This endpoint costs real money per request.** Five protection layers are documented in
+    `docs/AI_ARCHITECTURE.md` section 7, and two of them are per-instance rather than global - a
+    known limitation, with the Anthropic workspace spend limit as the actual backstop. Do not remove
+    a guard without reading that section.
+  - `tsconfig.node.json` includes `src/domain` on purpose: the assistant's tools call the same
+    `generateOutfitSuggestion` the UI does, so the two cannot give different advice.
+- **Not built yet**: streaming replies, conversation persistence, shared-state rate limiting, and a
+  retrieval corpus. Reasons in `docs/AI_ARCHITECTURE.md` section 9.
 
 ## Engineering conventions (referenced, not restated)
 

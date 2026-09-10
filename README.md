@@ -132,6 +132,8 @@ in `ARCHITECTURE.md` section 3.
   `/city/<id>/day/<date>` with an hourly temperature chart drawn as inline SVG.
 - **Clock times render in each city's own timezone**, so Melbourne's sunrise reads as Melbourne's
   sunrise no matter where the viewer is.
+- **An AI assistant** answering plain-language questions from the real forecast, with the same
+  outfit rules the interface uses. See below.
 - Dark/light themes and a Celsius/Fahrenheit toggle, both persisted to localStorage.
 - Every city has its own URL (`/city/<id>`) so forecasts can be shared, bookmarked, and reloaded.
 - Three provider adapters: Open-Meteo (default, no key), OpenWeatherMap, and WeatherAPI.com,
@@ -140,13 +142,21 @@ in `ARCHITECTURE.md` section 3.
   visible at the same time; narrow screens keep the single-column flow. Breakpoints and layout rules
   are in `DESIGN.md` section 3.0.
 
-## Where this is going (not built yet)
+## The AI assistant
 
-Growing into an **AI chat and search agent**: ask "what should I wear in Melbourne tomorrow?" in
-plain language and get an answer grounded in the real forecast. Requirements are in `PRD.md`
-section 8 and the architectural placement is in `ARCHITECTURE.md` section 9. There is **no AI code
-and no LLM SDK dependency yet**; the layout and the server-side routing skeleton simply leave room
-for it.
+Ask "what should I wear in Melbourne tomorrow?" in plain language and get an answer grounded in the
+real forecast. It runs on the Anthropic Messages API with **tool calling**: the model asks for a
+forecast, the server fetches it, and the answer is written from exact JSON rather than from memory.
+
+Outfit questions call the app's own rule engine, so the assistant and the "What to wear" card can
+never disagree - they are the same function.
+
+**[`docs/AI_ARCHITECTURE.md`](docs/AI_ARCHITECTURE.md) is a full walkthrough**: one request end to
+end, how tools and agent loops actually work, what "memory" means when the API is stateless, and why
+RAG and a vector database are deliberately *not* used here (with the case for when they would be).
+
+Set `ANTHROPIC_API_KEY` in `.env` to enable it. Without a key the app works exactly as before and
+the assistant reports that it is unconfigured.
 
 ## Known limitations
 

@@ -20,5 +20,15 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "api"]
+  /*
+   * src/domain is included deliberately.
+   *
+   * The Domain layer imports no framework and touches no I/O, which is exactly what makes it usable
+   * from both the browser app and the server functions. The AI assistant's tools run server-side and
+   * call the same GenerateOutfitSuggestion the UI calls, so the two can never disagree about what to
+   * wear. Nothing outside src/domain is included: a server function importing a React component or a
+   * store would be an architectural violation, and this keeps that impossible rather than merely
+   * discouraged.
+   */
+  "include": ["vite.config.ts", "api", "src/domain", "src/shared"]
 }

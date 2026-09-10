@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 // Explicit .ts extensions everywhere, inside api/ and out: Vite's forthcoming native config loader
 // requires them, and the esbuild pass Vercel uses to bundle functions resolves explicit paths
 // correctly. Neither side warns.
-import { API_ROUTES } from './api/_routes.ts'
+import { API_BODY_ROUTES, API_ROUTES } from './api/_routes.ts'
 import { jsonError, writeApiResult, type ServerEnv } from './api/_serverless.ts'
 
 /**
@@ -23,17 +23,70 @@ function wearcastApiPlugin(mode: string): Plugin {
   // An empty third argument loads every variable, including the unprefixed server-side keys
   const env = loadEnv(mode, process.cwd(), '') as ServerEnv
 
+  const serverEnv = () => ({ ...env, ...process.env }) as ServerEnv
+
+  const fail = (res: Parameters<typeof writeApiResult>[0]) =>
+    writeApiResult(res, jsonError(500, 'internal_error', 'The local API proxy hit an unexpected error'))
+
+  /**
+   * Read and parse a JSON request body.
+   *
+   * Vercel does this for us in production, so the dev middleware has to do the same or a POST route
+   * would behave differently in the two environments - exactly the kind of gap that only shows up
+   * after deployment.
+   */
+  const readJsonBody = (req: Connect.IncomingMessage): Promise<unknown> =>
+    new Promise((resolve) => {
+      let raw = ''
+      req.on('data', (chunk) => {
+        raw += chunk
+        // Bound the read so a malformed or hostile request cannot exhaust memory
+        if (raw.length > 100_000) raw = raw.slice(0, 100_000)
+      })
+      req.on('end', () => {
+        try {
+          resolve(raw ? JSON.parse(raw) : {})
+        } catch {
+          resolve({})
+        }
+      })
+      req.on('error', () => resolve({}))
+    })
+
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
     const path = req.url?.split('?')[0]
-    const handler = path ? API_ROUTES[path] : undefined
-    if (!req.url || !handler) {
+    if (!req.url || !path) {
       next()
       return
     }
 
-    handler(req.url, { ...env, ...process.env })
-      .then((result) => writeApiResult(res, { ...result, cacheControl: 'no-store' }))
-      .catch(() => writeApiResult(res, jsonError(500, 'internal_error', 'The local API proxy hit an unexpected error')))
+    const urlHandler = API_ROUTES[path]
+    if (urlHandler) {
+      urlHandler(req.url, serverEnv())
+        .then((result) => writeApiResult(res, { ...result, cacheControl: 'no-store' }))
+        .catch(() => fail(res))
+      return
+    }
+
+    const bodyHandler = API_BODY_ROUTES[path]
+    if (bodyHandler) {
+      if (req.method !== 'POST') {
+        writeApiResult(res, jsonError(405, 'method_not_allowed', 'Only POST requests are accepted'))
+        return
+      }
+      readJsonBody(req)
+        .then((body) =>
+          bodyHandler(
+            { body, headers: req.headers as Record<string, string | string[] | undefined> },
+            serverEnv(),
+          ),
+        )
+        .then((result) => writeApiResult(res, { ...result, cacheControl: 'no-store' }))
+        .catch(() => fail(res))
+      return
+    }
+
+    next()
   }
 
   return {
