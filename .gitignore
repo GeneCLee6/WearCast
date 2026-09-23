@@ -28,3 +28,6 @@ dev-dist
 *.njsproj
 *.sln
 *.sw?
+
+# Local Claude Code session data (worktrees, settings); never committed
+.claude/
