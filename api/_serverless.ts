@@ -18,10 +18,8 @@ export interface ServerEnv {
   WEATHER_API_KEY?: string;
   /** WeatherAPI.com API key */
   WEATHERAPI_COM_KEY?: string;
-  /**
-   * The v2 LLM provider key will live here too, equally without a VITE_ prefix.
-   * No AI feature is implemented yet; this only reserves the slot in the type.
-   */
+  /** Anthropic API key for the AI assistant, used only in _chatProxy.ts */
+  ANTHROPIC_API_KEY?: string;
   [key: string]: string | undefined;
 }
 
@@ -40,6 +38,19 @@ export interface ApiResult {
  */
 export type ApiRouteHandler = (requestUrl: string, env: ServerEnv) => Promise<ApiResult>;
 
+/**
+ * A route that needs the request body and headers rather than just the URL.
+ *
+ * The weather routes are pure GETs, so a URL is all they need. The assistant is a POST carrying a
+ * conversation, and it inspects Origin for its abuse checks - so it gets a slightly richer input.
+ * Keeping this as a second type rather than widening ApiRouteHandler means the simple routes stay
+ * simple, and a handler's signature still states exactly what it depends on.
+ */
+export type ApiBodyRouteHandler = (
+  request: { body: unknown; headers: Record<string, string | string[] | undefined> },
+  env: ServerEnv,
+) => Promise<ApiResult>;
+
 /** The uniform error shape: { code, message }. `code` is for programmatic handling, `message` is
     safe to show to the user as-is. */
 export function jsonError(status: number, code: string, message: string): ApiResult {
@@ -56,6 +67,9 @@ export function readServerEnv(): ServerEnv {
 export interface ServerlessRequest {
   url?: string;
   method?: string;
+  /** Vercel parses JSON bodies for us; the dev middleware does the same before calling through */
+  body?: unknown;
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 export interface ServerlessResponse {
@@ -91,6 +105,33 @@ export function createJsonEndpoint(handler: ApiRouteHandler, allowedMethods: str
     } catch {
       // Never return the raw exception: a stack trace can carry environment detail
       writeApiResult(res, jsonError(500, 'internal_error', 'The server hit an unexpected error. Please try again shortly.'));
+    }
+  };
+}
+
+/**
+ * The body-taking counterpart of createJsonEndpoint.
+ *
+ * Vercel parses a JSON body onto req.body; the local dev middleware in vite.config.ts does the same
+ * before delegating, so both environments hand the handler the same thing.
+ */
+export function createJsonBodyEndpoint(handler: ApiBodyRouteHandler, allowedMethods: string[] = ['POST']) {
+  return async function endpoint(req: ServerlessRequest, res: ServerlessResponse): Promise<void> {
+    if (req.method && !allowedMethods.includes(req.method)) {
+      writeApiResult(
+        res,
+        jsonError(405, 'method_not_allowed', `Only ${allowedMethods.join(' / ')} requests are accepted`),
+      );
+      return;
+    }
+
+    try {
+      writeApiResult(res, await handler({ body: req.body, headers: req.headers ?? {} }, readServerEnv()));
+    } catch {
+      writeApiResult(
+        res,
+        jsonError(500, 'internal_error', 'The server hit an unexpected error. Please try again shortly.'),
+      );
     }
   };
 }

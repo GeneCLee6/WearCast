@@ -132,13 +132,14 @@ Rule-based logic (not AI generation) turning weather data into concrete advice.
 4. **v1.3**: Open-Meteo as the default provider (hourly data, UV, longer forecast, no API key),
    clock times rendered in each city's timezone, and a three-level forecast drill-down with an
    hourly temperature chart.
-5. **v2 (planned, not started)**: the AI chat and search agent - see section 8.
+5. **v2**: the AI assistant - see section 8. Implemented, apart from the items listed in
+   `docs/AI_ARCHITECTURE.md` section 9 (streaming, persistence, shared-state rate limiting).
 
 ## 8. v2 plan: AI chat and search agent
 
-> Status: **direction only. No AI feature is implemented.** This is written down now so that today's
-> architectural decisions - layout, server-side routing, data flow - do not get in the way later.
-> The technical placement is in `ARCHITECTURE.md` section 9.
+> Status: **implemented.** The plan below was written before the work started; it is kept as the
+> record of what was intended. `docs/AI_ARCHITECTURE.md` describes what was actually built, and
+> `ARCHITECTURE.md` section 9 covers where each piece lives.
 
 ### 8.1 Motivation
 
