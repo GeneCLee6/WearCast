@@ -121,15 +121,15 @@ app shell that genuinely uses horizontal space on wide screens.
 ┌──────────────────── header ────────────────────┐
 │ sidebar  │ main (weather)      │ rail           │
 │ (cities, │ hero                │ conditions     │
-│  scrolls │ next 24 hours       │ what to wear   │
-│  if long)│ 7-day (fills rest)  │ AI assistant   │
+│  max 5)  │ next 24 hours       │ what to wear   │
+│          │ 7-day (fills rest)  │ AI assistant   │
 │          │                     │ (fills rest,   │
 │          │                     │  input pinned) │
 └──────────┴─────────────────────┴────────────────┘
 ```
 
 - `header`: the app title, the °C/°F toggle and the theme toggle.
-- `sidebar`: independently scrollable once there are more cities than fit.
+- `sidebar`: the saved cities, capped so they always fit (section 3.1).
 - `rail`: today's condition tiles and the outfit advice on top, the docked assistant beneath them.
   In the day drill-down and on the `/` route there is no aside, so the assistant takes the whole rail.
 - The selected city card is outlined in the accent colour and carries `aria-current="page"`.
@@ -139,12 +139,25 @@ app shell that genuinely uses horizontal space on wide screens.
 #### 3.0.1 The no-page-scroll rule (wide screens)
 
 Reaching the assistant must never mean scrolling past the forecast, so from 1024px the shell is
-`100dvh` tall and `document.documentElement.scrollHeight` never exceeds the viewport. Only three
-areas may scroll, each inside its own box: the saved-city list, the assistant transcript, and - only
-when the screen is too short for all seven rows - the seven-day list. Everything else is sized to fit
-rather than hidden: the hero is a single band (place and condition on the left, icon and temperature
-on the right), and cards, tiles and rows use a tighter rhythm, with an extra step below 760px of
-height. All of 1920x1080, 1440x900, 1366x768 and 1280x720 fit with every row visible.
+`100dvh` tall and `document.documentElement.scrollHeight` never exceeds the viewport. **No module
+scrolls either** - not the seven-day list, not the rail, not the assistant transcript. Everything is
+sized to fit rather than hidden:
+
+- The hero is a single band (place and condition on the left, icon and temperature on the right).
+- The next 24 hours is a curve that always fits the card's width (section 3.2), not a sideways strip.
+- Conditions are a dense two-column readout (label, value) instead of tiles.
+- Cards and rows use a tighter rhythm, with an extra step below 760px of height and a roomier one
+  from 960px.
+- The 1024-1279px class rebalances the columns (250px sidebar, 330px rail) and drops the decorative
+  weather icon from sidebar cards.
+
+Content that can genuinely outgrow its module is **expanded into a dialog** instead of scrolled:
+outfit advice beyond the first few items ("+N more"), and assistant messages that no longer fit
+("Earlier messages (N)", section 3.5). The dialog is a modal overlay, so a very long history may
+scroll inside it; nothing on the page does.
+
+The saved-city list fits because its length is capped (section 3.1). 1920x1080, 1440x900, 1366x768,
+1280x720 and 1024x768 are all verified with no scrolling element and nothing cut off.
 
 The rail is a sibling of the main area in the DOM, not part of the detail page, which is what lets
 the docked assistant share a column with the conditions. Below 1024px it simply follows the main
@@ -155,7 +168,18 @@ single-column flow. WearCast is a PWA and the phone remains the primary context.
 
 ### 3.1 Saved cities (the left sidebar on wide screens)
 
-- A scrollable list of cards, one per saved city:
+- **At most `MAX_SAVED_CITIES` (5) cities, on every device.** That is the largest number of cards
+  that fit in the sidebar at 1280x720 next to the add form and the footer note, so the list never
+  scrolls. The cap is a domain rule in `ManageFavoriteCities.add`, which returns a typed
+  `limit-reached` result rather than relying on the UI.
+  - A counter beside the heading reads "2/5 saved".
+  - When the list is full, search and "Use my current location" are disabled, and the drag hint is
+    replaced by a note in an `aria-live` region: "You can save up to 5 cities. Remove one to add
+    another." An add that still gets through is refused with the same message, never silently.
+  - Lists saved before the cap existed are never trimmed. Every city is shown, as one-line cards
+    (name, country, temperature) so they still fit; adding stays blocked, and the note says how many
+    to remove.
+- One card per saved city:
   - City name and country, in English.
   - Current temperature at a large size, with the weather icon.
   - The card background uses the gradient for that city's current conditions (section 1.1).
@@ -175,7 +199,12 @@ single-column flow. WearCast is a PWA and the phone remains the primary context.
 
 - Hero: city name, current temperature, condition text, feels-like temperature, over the current
   condition gradient.
-- Hourly strip for the next 24 hours, horizontally scrollable.
+- The next 24 hours. On phones, a horizontally scrollable strip of hour tiles. On wide screens,
+  `HourlyTimeline`: one temperature curve across the full card width, with faint rain-chance bars
+  under it and marks every three hours (time, icon, temperature, chance of rain). "Now" is the
+  filled dot and the highlighted time. A container query drops every other mark on a card narrower
+  than 520px, so labels never collide. The curve is SVG stretched to the plot; every label is HTML
+  positioned in percent, so text never distorts. Screen readers get all 24 hours as a table.
 - **Seven-day forecast, one row per day**: weekday and date, weather icon, precipitation
   probability, and a temperature range bar. The bar's track represents the whole week's minimum to
   maximum, and the coloured segment is that day's range, so days can be compared at a glance -
@@ -229,9 +258,17 @@ hundred kilobytes to a PWA bundle and then need overriding to match those tokens
 focus handling, not just appearance:
 
 - **Wide screens (>= 1024px): docked.** It fills the bottom of the rail and is always visible - no
-  launcher and no close button. The transcript scrolls inside the panel and the input is pinned at
-  its foot. When the server has no `ANTHROPIC_API_KEY`, the error appears in the transcript like any
-  other reply and the rest of the panel stays usable.
+  launcher and no close button. The input is pinned at its foot. When the server has no
+  `ANTHROPIC_API_KEY`, the error appears in the transcript like any other reply and the rest of the
+  panel stays usable.
+
+**The transcript never scrolls (both shapes).** It is a conversation view, bottom-aligned so the
+latest exchange sits right above the input. After layout, `ChatPanel` sums message heights from the
+newest backwards; messages that no longer fit keep their space but are hidden, and an "Earlier
+messages (N)" control above the transcript opens them in a dialog. If a single answer is taller than
+the panel, it is shown from its start with a fade at the cut, and the control becomes "Show the full
+conversation". Before the first question, the example prompts are compact chips; any that do not fit
+are hidden rather than cut in half.
 - **Narrow screens: launcher plus full-screen sheet.** A fixed "Ask the assistant" button opens a
   modal sheet (`role="dialog"`, `aria-modal`) covering the screen, so the input is visible without
   scrolling and the on-screen keyboard cannot hide half a floating panel. Opening it focuses the

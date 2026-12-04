@@ -1,28 +1,51 @@
 import type { City } from '../entities/City';
 import type { FavoriteCitiesRepository } from '../interfaces/FavoriteCitiesRepository';
+import { MAX_SAVED_CITIES } from '../../shared/constants';
+
+/**
+ * The outcome of adding a city. Refusal is a typed result rather than a silent no-op or an exception,
+ * so every caller has to decide what to tell the user.
+ */
+export type AddCityResult =
+  | { ok: true; cities: City[] }
+  | { ok: false; reason: 'limit-reached'; limit: number; cities: City[] };
+
+/**
+ * Whether the list is at (or, for legacy data saved before the cap existed, over) the limit.
+ * Over-limit lists are never trimmed: nothing the user saved is deleted, adding is simply refused
+ * until they remove enough cities to get back under the cap.
+ */
+export function isAtCityLimit(count: number, limit: number = MAX_SAVED_CITIES): boolean {
+  return count >= limit;
+}
 
 /**
  * ManageFavoriteCities: add, remove and reorder the saved-city list.
  * It calls the Domain-declared persistence interface (FavoriteCitiesRepository) and never touches
  * localStorage directly (DIP).
  *
- * A core product rule (see CLAUDE.md): the list always keeps at least one city, so removal can
- * never empty it.
+ * Two core product rules (see CLAUDE.md): the list always keeps at least one city, so removal can
+ * never empty it; and it holds at most MAX_SAVED_CITIES, so adding is refused once it is full.
  */
-export function createManageFavoriteCities(repository: FavoriteCitiesRepository) {
+export function createManageFavoriteCities(repository: FavoriteCitiesRepository, limit: number = MAX_SAVED_CITIES) {
   function list(): City[] {
     return [...repository.load()].sort((a, b) => a.sortOrder - b.sortOrder);
   }
 
-  function add(city: City): City[] {
+  function add(city: City): AddCityResult {
     const current = repository.load();
     if (current.some((c) => c.id === city.id)) {
-      return current; // Already present, so nothing is added
+      return { ok: true, cities: current }; // Already present, so nothing is added
+    }
+    // The saved-city cap (MAX_SAVED_CITIES) is a domain rule: the UI disables adding when full,
+    // but any other path that reaches here is refused too, never silently
+    if (isAtCityLimit(current.length, limit)) {
+      return { ok: false, reason: 'limit-reached', limit, cities: current };
     }
     const nextSortOrder = current.length > 0 ? Math.max(...current.map((c) => c.sortOrder)) + 1 : 0;
     const updated = [...current, { ...city, sortOrder: nextSortOrder }];
     repository.save(updated);
-    return updated;
+    return { ok: true, cities: updated };
   }
 
   function remove(cityId: string): City[] {

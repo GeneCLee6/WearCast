@@ -38,3 +38,36 @@ describe('OutfitSuggestionCard', () => {
     }
   });
 });
+
+describe('OutfitSuggestionCard with a desktop item limit', () => {
+  const suggestion = {
+    items: [
+      { reasonCode: 'a', icon: 'umbrella', text: 'Take an umbrella' },
+      { reasonCode: 'b', icon: 'sunscreen', text: 'Wear sunscreen' },
+      { reasonCode: 'c', icon: 'jacket', text: 'Bring a jacket' },
+    ],
+  } as unknown as Parameters<typeof OutfitSuggestionCard>[0]['suggestion'];
+
+  it('shows the top items and a "+N more" control that opens every item in a dialog', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    render(<OutfitSuggestionCard suggestion={suggestion} maxItems={1} />);
+
+    expect(screen.getByText('Take an umbrella')).toBeInTheDocument();
+    expect(screen.queryByText('Bring a jacket')).not.toBeInTheDocument();
+
+    const more = screen.getByRole('button', { name: strings.outfit.moreLabel(2) });
+    await user.click(more);
+    const dialog = screen.getByRole('dialog', { name: strings.outfit.title });
+    expect(dialog).toHaveTextContent('Bring a jacket');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(more).toHaveFocus();
+  });
+
+  it('shows no control when everything fits', () => {
+    render(<OutfitSuggestionCard suggestion={suggestion} maxItems={3} />);
+    expect(screen.queryByRole('button', { name: /more/ })).not.toBeInTheDocument();
+  });
+});

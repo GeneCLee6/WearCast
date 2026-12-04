@@ -1112,9 +1112,55 @@
     min-height: 0;
     padding: 16px 14px 16px 20px;
     border-right: 1px solid var(--border-subtle);
-    /* The one list allowed to scroll on its own, once there are more cities than fit */
+    /* The list is capped (MAX_SAVED_CITIES) so it fits; scrolling is only a last resort for a very
+       large legacy list saved before the cap existed */
     overflow-y: auto;
     scrollbar-width: thin;
+  }
+
+  .city-list__cards {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  .city-list__cards--dense {
+    gap: 5px;
+  }
+
+  /* Over-cap legacy lists: one-line cards (name, country and temperature) so all of them stay on
+     screen. The condition text is still on the city's detail view. */
+  .city-list__cards--dense .city-card__main {
+    grid-template-areas: 'name country readout';
+    align-items: baseline;
+    padding: 5px 12px;
+  }
+
+  .city-list__cards--dense .city-card__country {
+    margin-inline-start: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .city-list__cards--dense .city-card__readout {
+    align-self: center;
+  }
+
+  .city-list__cards--dense .city-card__condition {
+    display: none;
+  }
+
+  .city-list__cards--dense .city-card__name {
+    font-size: var(--text-base);
+  }
+
+  .city-list__cards--dense .city-card__temp {
+    font-size: var(--text-lg);
+  }
+
+  .city-list__cards--dense .city-card__readout .weather-icon {
+    width: 26px;
+    height: 26px;
   }
 
   .app__main {
@@ -1123,8 +1169,8 @@
     display: flex;
     flex-direction: column;
     padding: 16px 20px;
-    /* A safety net only: the content below is sized to fit, so this should never scroll */
-    overflow-y: auto;
+    /* Nothing in here scrolls: every module is sized to fit (DESIGN.md 3.0.1) */
+    overflow: hidden;
   }
 
   .app__rail {
@@ -1252,8 +1298,7 @@
     height: 26px;
   }
 
-  /* The seven-day card takes whatever height is left. Rows spread out on tall screens, and on short
-     ones the list scrolls inside the card rather than pushing the page taller. */
+  /* The seven-day card takes whatever height is left, and its rows spread out to fill it */
   .detail__forecast {
     flex: 1 1 auto;
     min-height: 150px;
@@ -1264,9 +1309,7 @@
   .detail__forecast .forecast {
     flex: 1 1 auto;
     min-height: 0;
-    overflow-y: auto;
     justify-content: space-between;
-    scrollbar-width: thin;
   }
 
   .detail__forecast .forecast__row {
@@ -1285,51 +1328,90 @@
 
   /* ---- Rail: conditions and outfit advice, then the docked assistant ---- */
 
+  /* Sized by content: the outfit card shows a capped number of items with "+N more", so this block
+     has a bounded height and the assistant below takes the rest */
   .detail__aside {
-    flex: 0 1 auto;
-    min-height: 0;
+    flex: 0 0 auto;
     gap: 12px;
-    /* Only reached if the outfit advice is unusually long; the assistant keeps its minimum height */
-    overflow-y: auto;
-    scrollbar-width: thin;
+  }
+
+  /* Conditions as a dense two-column readout (label left, value right) instead of tiles: the same
+     eight values in about half the height, which goes to the assistant below */
+  .detail__conditions {
+    container-type: inline-size;
   }
 
   .stats {
-    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
   }
 
-  /* Compact tiles: label row, then the value with any note beside it rather than on a third line */
   .stats__tile {
-    grid-template-columns: auto auto 1fr;
-    grid-template-areas:
-      'icon label label'
-      'value value note';
-    align-items: baseline;
-    gap: 0 5px;
-    padding: 5px 8px;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'icon label value note';
+    align-items: center;
+    gap: 0 6px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: none;
   }
 
   .stats__label {
     line-height: 1.3;
   }
 
-  .stats__icon {
-    align-self: center;
-  }
-
   .stats__note {
-    justify-self: start;
     font-size: 0.6875rem;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
   }
 
-  /* Sidebar cards are narrower than on a phone; the DESIGN.md 2 card size keeps the name readable */
+  /* A narrow rail (1024px class): label above value, still two columns */
+  @container (max-width: 300px) {
+    .stats__tile {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 5px;
+      padding: 3px 0 4px;
+    }
+
+    .stats__label {
+      flex: 1 1 calc(100% - 24px);
+    }
+
+    .stats__icon {
+      align-self: center;
+    }
+  }
+
+  /* Sidebar cards: two lines (name; country and condition) so a full list of MAX_SAVED_CITIES fits
+     at 1280x720, and the DESIGN.md 2 card temperature size keeps the name readable */
   .city-card__main {
-    padding: 12px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name name readout'
+      'country condition condition';
+    column-gap: 0;
+    padding: 9px 12px;
+  }
+
+  .city-card__readout {
+    margin-inline-start: 10px;
+  }
+
+  .city-card__condition {
+    margin-top: 0;
+    line-height: 1.4;
+  }
+
+  .city-card__condition::before {
+    content: '·';
+    margin-inline: 5px;
+  }
+
+  .city-list__cards {
+    gap: 8px;
   }
 
   .city-card__temp {
@@ -1355,9 +1437,31 @@
 
   .stats__value {
     margin-top: 0;
-    font-size: var(--text-base);
+    font-size: var(--text-sm);
     line-height: 1.3;
     white-space: nowrap;
+  }
+
+  /* ---- Assistant intro: example prompts as compact chips ---- */
+
+  .chat__intro-text {
+    margin-bottom: 8px;
+    font-size: var(--text-xs);
+    line-height: 1.45;
+  }
+
+  .chat__examples {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .chat__example {
+    width: auto;
+    padding: 4px 9px;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-xs);
+    line-height: 1.4;
   }
 
   .outfit__list {
@@ -1403,10 +1507,63 @@
   .day-detail {
     gap: 12px;
   }
+
+  .day-detail__back {
+    padding-block: 7px;
+  }
+
+  /* Hour by hour wraps into rows that fill the card instead of scrolling sideways */
+  .day-detail__hours {
+    container-type: inline-size;
+  }
+
+  .day-detail__hours .hourly {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .day-detail__hours .hourly__item {
+    padding: 4px 2px;
+    gap: 0;
+    line-height: 1.3;
+  }
+
+  .day-detail__hours .hourly__item .weather-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .day-detail__hours .hourly__temp {
+    font-size: var(--text-sm);
+  }
+
+  @container (max-width: 560px) {
+    .day-detail__hours .hourly {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+  }
+
+  /* The chart shares the column with the header and the hours, so it is capped in height */
+  .day-detail__chart .chart {
+    max-height: 32dvh;
+  }
 }
 
-/* 1024-1279px: the weather column is narrow, so the seven-day rows use the phone column template */
+/* 1024-1279px: the weather column is narrow, so the seven-day rows use the phone column template,
+   and the side columns are rebalanced so the rail (and the assistant in it) gets more width */
 @media (min-width: 1024px) and (max-width: 1279px) {
+  .app__body {
+    grid-template-columns: 250px minmax(0, 1fr) 330px;
+  }
+
+  /* The condition text already names the weather; the icon goes so the city name keeps its room */
+  .city-card__readout .weather-icon {
+    display: none;
+  }
+
   .forecast__row {
     grid-template-columns: minmax(58px, 1fr) 30px 42px 42px minmax(60px, 2fr) 42px;
     gap: 7px;
@@ -1540,6 +1697,8 @@
 .forecast__open {
   position: absolute;
   inset: 0;
+  /* Above the range bar (which is positioned too), so a click anywhere on the row opens the day */
+  z-index: 1;
   border: none;
   background: transparent;
   border-radius: var(--radius-sm);
@@ -1797,16 +1956,78 @@
   color: var(--text-primary);
 }
 
+/*
+ * The transcript never scrolls. It is bottom-aligned, so the newest exchange sits above the input
+ * and older messages overflow off the top edge, where they are clipped and marked hidden by
+ * ChatPanel; the "Earlier messages (N)" control in the header opens them in a dialog.
+ */
 .chat__transcript {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+/* Read top-down: the intro before the first question, and a single answer taller than the panel */
+.chat__transcript--top {
+  justify-content: flex-start;
+}
+
+.chat__message--clipped {
+  visibility: hidden;
+}
+
+.chat__message--collapsed {
+  display: none;
+}
+
+/* The start of an over-long answer, faded where it is cut; the full text is in the dialog */
+.chat__message--truncated {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, #000 calc(100% - 36px), transparent);
+}
+
+.chat__earlier-row {
+  display: flex;
+  justify-content: center;
+  margin-block-end: 6px;
+}
+
+.chat__example-item--clipped {
+  visibility: hidden;
+}
+
+.chat__earlier {
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chat__earlier:hover {
+  border-color: var(--accent);
+}
+
+.chat--sheet .chat__earlier {
+  min-height: 44px;
+}
+
+.chat__earlier-list {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  padding-inline-end: 4px;
-  scrollbar-width: thin;
 }
 
 .chat__intro-text {
@@ -1917,4 +2138,270 @@
   margin: 8px 0 0;
   font-size: var(--text-xs);
   color: var(--text-muted);
+}
+
+/* ============================================================
+   Saved-city cap (MAX_SAVED_CITIES)
+   ============================================================ */
+
+.city-list__title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.city-list__count {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.city-list__count--full {
+  color: var(--warning-text);
+}
+
+/* Reaching the cap swaps the drag hint for the limit note, in the warning colours */
+.city-list__hint--limit {
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-surface);
+  color: var(--warning-text);
+  line-height: 1.45;
+}
+
+.add-city__input:disabled,
+.add-city__locate:disabled {
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   Card title row with a trailing control (outfit "+N more")
+   ============================================================ */
+
+.card__title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card__title-row .card__title {
+  flex: 1 1 auto;
+}
+
+.card__more {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card__more:hover {
+  border-color: var(--accent);
+}
+
+/* ============================================================
+   Dialog (outfit advice, earlier assistant messages)
+   ============================================================ */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(8, 12, 24, 0.52);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100%);
+  max-height: min(640px, calc(100dvh - 32px));
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-lift);
+}
+
+.dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dialog__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+/* A modal overlay, not a page module: a very long history may scroll here */
+.dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 1023px) {
+  .dialog__close {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ============================================================
+   Next 24 hours as a curve (wide screens)
+   ============================================================ */
+
+.timeline {
+  container-type: inline-size;
+  /* Room at both ends so the first and last labels are not cut by the card edge */
+  padding-inline: 18px;
+}
+
+.timeline__plot {
+  position: relative;
+  height: 50px;
+  margin-top: 18px;
+}
+
+.timeline__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.timeline__area {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.timeline__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.timeline__rain {
+  fill: var(--temp-cold);
+  opacity: 0.45;
+}
+
+.timeline__point {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  transform: translate(-50%, -50%);
+}
+
+.timeline__point--now {
+  width: 11px;
+  height: 11px;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.timeline__temp {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.timeline__marks {
+  position: relative;
+  list-style: none;
+  height: 40px;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+/* Time on top; icon and chance of rain side by side underneath, to keep the card short */
+.timeline__mark {
+  position: absolute;
+  top: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    'time time'
+    'icon pop';
+  justify-items: center;
+  align-items: center;
+  column-gap: 2px;
+  min-width: 44px;
+  transform: translateX(-50%);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  color: var(--text-secondary);
+}
+
+.timeline__time {
+  grid-area: time;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+}
+
+.timeline__mark--now .timeline__time {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.timeline__mark .weather-icon {
+  grid-area: icon;
+  width: 22px;
+  height: 22px;
+}
+
+.timeline__pop {
+  grid-area: pop;
+  min-height: 1.25em;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* A narrow card keeps every other mark, so labels never collide */
+@container (max-width: 520px) {
+  .timeline__minor {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 960px) {
+  .timeline__plot {
+    height: 72px;
+  }
+
+  .timeline__marks {
+    height: 46px;
+  }
+
+  .timeline__mark .weather-icon {
+    width: 26px;
+    height: 26px;
+  }
 }

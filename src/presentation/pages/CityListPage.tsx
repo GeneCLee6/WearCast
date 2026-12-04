@@ -6,6 +6,8 @@ import { AddCityForm } from '../components/AddCityForm';
 import { useDragReorder } from '../hooks/useDragReorder';
 import type { EffectiveTheme } from '../hooks/useTheme';
 import { strings } from '../strings';
+import { isAtCityLimit } from '../../domain/usecases/ManageFavoriteCities';
+import { MAX_SAVED_CITIES } from '../../shared/constants';
 
 interface CityListPageProps {
   effectiveTheme: EffectiveTheme;
@@ -30,6 +32,9 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
   const reorderCities = useFavoriteCitiesStore((s) => s.reorderCities);
   const entries = useWeatherStore((s) => s.entries);
   const fetchWeather = useWeatherStore((s) => s.fetchWeather);
+
+  const isFull = isAtCityLimit(cities.length);
+  const isOverLimit = cities.length > MAX_SAVED_CITIES;
 
   const cityIds = useMemo(() => cities.map((c) => c.id), [cities]);
   const citiesById = useMemo(() => new Map(cities.map((c) => [c.id, c])), [cities]);
@@ -63,11 +68,28 @@ export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = nu
       <AddCityForm />
 
       <div className="city-list__heading">
-        <h2 className="city-list__title">{strings.cityList.sectionLabel}</h2>
-        <p className="city-list__hint">{strings.cityList.dragHint}</p>
+        <div className="city-list__title-row">
+          <h2 className="city-list__title">{strings.cityList.sectionLabel}</h2>
+          <span className={`city-list__count${isFull ? ' city-list__count--full' : ''}`} data-numeric>
+            {strings.cityList.savedCount(cities.length, MAX_SAVED_CITIES)}
+          </span>
+        </div>
+        {/* A live region, so reaching the cap is announced; below the cap it carries the drag hint */}
+        <p
+          id="city-limit-note"
+          className={`city-list__hint${isFull ? ' city-list__hint--limit' : ''}`}
+          aria-live="polite"
+        >
+          {isOverLimit
+            ? strings.cityList.overLimit(cities.length, MAX_SAVED_CITIES)
+            : isFull
+              ? strings.cityList.limitReached(MAX_SAVED_CITIES)
+              : strings.cityList.dragHint}
+        </p>
       </div>
 
-      <div className="city-list__cards">
+      {/* Legacy lists saved before the cap existed are never trimmed; denser cards keep them on screen */}
+      <div className={`city-list__cards${isOverLimit ? ' city-list__cards--dense' : ''}`}>
         {orderedIds.map((cityId) => {
           const city = citiesById.get(cityId);
           if (!city) return null;

@@ -81,7 +81,7 @@ export function DayDetailPage({ city, forecast, date, onBack }: DayDetailPagePro
       )}
 
       {hoursForDay.length > 0 && (
-        <div className="card">
+        <div className="card day-detail__hours">
           <h3 className="card__title">{strings.day.hourByHour}</h3>
           <HourlyStrip
             hourly={hoursForDay}

@@ -10,13 +10,21 @@ import {
   Wind,
   type LucideIcon,
 } from 'lucide-react';
-import type { OutfitSuggestion } from '../../domain/entities/OutfitSuggestion';
+import { useState } from 'react';
+import type { OutfitSuggestion, OutfitAdviceItem } from '../../domain/entities/OutfitSuggestion';
+import { Dialog } from './Dialog';
 import { OUTFIT_ICON, type OutfitLucideIcon } from '../weatherVisuals';
 import { strings } from '../strings';
 
 interface OutfitSuggestionCardProps {
   suggestion: OutfitSuggestion | null;
   loading?: boolean;
+  /**
+   * The most items to show in the card. Extra advice sits behind a "+N more" control that opens the
+   * full list in a dialog, so the card never needs to scroll on the fixed-height desktop shell.
+   * Omitted on phones, where the page scrolls and every item is shown.
+   */
+  maxItems?: number;
 }
 
 /** Icon name to lucide component. Kept here so weatherVisuals.ts can stay a pure data module with
@@ -38,10 +46,46 @@ const LUCIDE_BY_NAME: Record<OutfitLucideIcon, LucideIcon> = {
  * form "if the temperature is below 10, show a coat" (SRP, RULES.md 1.1).
  * Visually separated from the weather data (DESIGN.md 3.3).
  */
-export function OutfitSuggestionCard({ suggestion, loading }: OutfitSuggestionCardProps) {
+function OutfitList({ items }: { items: readonly OutfitAdviceItem[] }) {
+  return (
+    <ul className="outfit__list">
+      {items.map((item) => {
+        const Icon = LUCIDE_BY_NAME[OUTFIT_ICON[item.icon]];
+        return (
+          <li key={item.reasonCode} className="outfit__item">
+            <span className="outfit__icon">
+              <Icon size={18} aria-hidden="true" />
+            </span>
+            <span className="outfit__text">{item.text}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function OutfitSuggestionCard({ suggestion, loading, maxItems }: OutfitSuggestionCardProps) {
+  const [showAll, setShowAll] = useState(false);
+  const items = suggestion?.items ?? [];
+  const limit = maxItems ?? items.length;
+  const hiddenCount = Math.max(items.length - limit, 0);
+
   return (
     <section className="card outfit">
-      <h3 className="card__title">{strings.outfit.title}</h3>
+      <div className="card__title-row">
+        <h3 className="card__title">{strings.outfit.title}</h3>
+        {!loading && hiddenCount > 0 && (
+          <button
+            type="button"
+            className="card__more"
+            onClick={() => setShowAll(true)}
+            aria-haspopup="dialog"
+            aria-label={strings.outfit.moreLabel(hiddenCount)}
+          >
+            {strings.outfit.more(hiddenCount)}
+          </button>
+        )}
+      </div>
 
       {loading && (
         <ul className="outfit__list" aria-hidden="true">
@@ -56,20 +100,12 @@ export function OutfitSuggestionCard({ suggestion, loading }: OutfitSuggestionCa
 
       {!loading && !suggestion && <p className="card__empty">{strings.outfit.empty}</p>}
 
-      {!loading && suggestion && (
-        <ul className="outfit__list">
-          {suggestion.items.map((item) => {
-            const Icon = LUCIDE_BY_NAME[OUTFIT_ICON[item.icon]];
-            return (
-              <li key={item.reasonCode} className="outfit__item">
-                <span className="outfit__icon">
-                  <Icon size={18} aria-hidden="true" />
-                </span>
-                <span className="outfit__text">{item.text}</span>
-              </li>
-            );
-          })}
-        </ul>
+      {!loading && suggestion && <OutfitList items={items.slice(0, limit)} />}
+
+      {showAll && (
+        <Dialog title={strings.outfit.title} onClose={() => setShowAll(false)}>
+          <OutfitList items={items} />
+        </Dialog>
       )}
     </section>
   );

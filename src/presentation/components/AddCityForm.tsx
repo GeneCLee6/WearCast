@@ -4,6 +4,7 @@ import type { City } from '../../domain/entities/City';
 import { reverseGeocode, searchCities } from '../../data/adapters/OpenWeatherMapGeocoding';
 import { createBrowserGeolocationProvider } from '../../data/adapters/BrowserGeolocationProvider';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
+import { isAtCityLimit } from '../../domain/usecases/ManageFavoriteCities';
 import { strings } from '../strings';
 
 /**
@@ -34,6 +35,10 @@ export function AddCityForm() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const addCity = useFavoriteCitiesStore((state) => state.addCity);
+  // When the list is full the controls are disabled and CityListPage explains why. The domain still
+  // refuses any add that gets through (a result already on screen, a slow geolocation), and that
+  // refusal is shown here rather than swallowed.
+  const isFull = useFavoriteCitiesStore((state) => isAtCityLimit(state.cities.length));
 
   /** Incremented per search. A response whose id is no longer current is discarded entirely. */
   const requestId = useRef(0);
@@ -110,7 +115,12 @@ export function AddCityForm() {
         setErrorMessage(strings.addCity.reverseLookupFailed);
         return;
       }
-      addCity(city);
+      const result = addCity(city);
+      if (!result.ok) {
+        setStatus('error');
+        setErrorMessage(strings.cityList.limitReached(result.limit));
+        return;
+      }
       setStatus('idle');
       setInfoMessage(strings.addCity.addedFromLocation(city.nameEn));
     } catch (err) {
@@ -120,7 +130,13 @@ export function AddCityForm() {
   }
 
   function handleAdd(city: City) {
-    addCity(city);
+    const result = addCity(city);
+    if (!result.ok) {
+      clearSearch();
+      setStatus('error');
+      setErrorMessage(strings.cityList.limitReached(result.limit));
+      return;
+    }
     // Collapse the whole panel once a city is added; the remaining results would only take up space
     clearSearch();
     setInfoMessage(strings.addCity.added(city.nameEn));
@@ -139,8 +155,10 @@ export function AddCityForm() {
             aria-label={strings.addCity.searchLabel}
             className="add-city__input"
             autoComplete="off"
+            disabled={isFull}
+            aria-describedby={isFull ? 'city-limit-note' : undefined}
           />
-          {query && (
+          {query && !isFull && (
             <button
               type="button"
               className="add-city__clear"
@@ -157,7 +175,8 @@ export function AddCityForm() {
         type="button"
         className="btn btn--ghost add-city__locate"
         onClick={handleUseCurrentLocation}
-        disabled={status === 'locating'}
+        disabled={status === 'locating' || isFull}
+        aria-describedby={isFull ? 'city-limit-note' : undefined}
       >
         <LocateFixed size={16} aria-hidden="true" />
         {status === 'locating' ? strings.addCity.locating : strings.addCity.useMyLocation}
@@ -167,7 +186,7 @@ export function AddCityForm() {
       {status === 'empty' && <p className="add-city__message">{strings.addCity.noResults}</p>}
       {infoMessage && <p className="add-city__message">{infoMessage}</p>}
 
-      {results.length > 0 && (
+      {results.length > 0 && !isFull && (
         <ul className="add-city__results">
           {results.map((city) => (
             <li key={city.id} className="add-city__result">

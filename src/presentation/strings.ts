@@ -35,6 +35,10 @@ export const strings = {
     viewCityLabel: (city: string) => `View the full forecast for ${city}`,
     removeCityLabel: (city: string) => `Remove ${city}`,
     footerNote: 'Forecasts are cached for 20 minutes to stay within the free API tier.',
+    savedCount: (count: number, max: number) => `${count}/${max} saved`,
+    limitReached: (max: number) => `You can save up to ${max} cities. Remove one to add another.`,
+    overLimit: (count: number, max: number) =>
+      `You can save up to ${max} cities and have ${count} from before the limit existed. Remove ${count - max + 1} to add another.`,
   },
 
   addCity: {
@@ -95,6 +99,10 @@ export const strings = {
       'Do I need an umbrella today?',
     ],
     footnote: 'The assistant reads your saved cities only, and never invents weather it has not looked up.',
+    earlier: (count: number) => `Earlier messages (${count})`,
+    earlierTitle: 'Earlier messages',
+    fullConversation: 'Show the full conversation',
+    fullConversationTitle: 'Conversation',
   },
 
   day: {
@@ -103,6 +111,14 @@ export const strings = {
     hourByHour: 'Hour by hour',
     noHourly: 'This provider does not supply hourly data this far ahead.',
     openLabel: (day: string) => `See ${day} hour by hour`,
+  },
+
+  timeline: {
+    tableCaption: 'Hourly forecast for the next 24 hours',
+    time: 'Time',
+    condition: 'Conditions',
+    temperature: 'Temperature',
+    rain: 'Chance of rain',
   },
 
   chart: {
@@ -121,6 +137,12 @@ export const strings = {
     title: 'What to wear',
     loading: 'Reading the forecast…',
     empty: 'No outfit advice yet.',
+    more: (count: number) => `+${count} more`,
+    moreLabel: (count: number) => `Show all outfit advice, ${count} more`,
+  },
+
+  dialog: {
+    close: 'Close',
   },
 
   units: {
