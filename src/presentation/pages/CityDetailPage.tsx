@@ -164,18 +164,37 @@ export function CityDetailPage({
             <ForecastList daily={forecast.daily} onSelectDay={onSelectDay} />
           </section>
         )}
-
-        <aside className="detail__aside">
-          {forecast && (
-            <section className="card detail__conditions">
-              <h3 className="card__title">{strings.today.conditions}</h3>
-              <ConditionStats current={forecast.current} utcOffsetSeconds={forecast.utcOffsetSeconds} />
-            </section>
-          )}
-
-          <OutfitSuggestionCard suggestion={entry.outfitSuggestion} loading={isLoading && !forecast} />
-        </aside>
       </div>
+    </div>
+  );
+}
+
+/**
+ * CityDetailAside: today's condition tiles and the outfit advice for one city.
+ *
+ * Rendered by the app shell into the right-hand rail rather than inside CityDetailPage, so on wide
+ * screens it can share a column with the docked assistant (DESIGN.md 3.0). Below 1024px the rail
+ * follows the main area in the single-column flow, so the phone order is unchanged: hero, hourly,
+ * seven days, then conditions and outfit advice.
+ */
+export function CityDetailAside({ cityId }: { cityId: string }) {
+  const city = useFavoriteCitiesStore((s) => s.cities.find((c) => c.id === cityId));
+  const entry = useWeatherStore((s) => s.getEntry(cityId));
+  if (!city) return null;
+
+  const forecast = entry.forecast;
+  const isLoading = entry.status === 'loading' || entry.status === 'idle';
+
+  return (
+    <div className="detail__aside" key={cityId}>
+      {forecast && (
+        <section className="card detail__conditions">
+          <h3 className="card__title">{strings.today.conditions}</h3>
+          <ConditionStats current={forecast.current} utcOffsetSeconds={forecast.utcOffsetSeconds} />
+        </section>
+      )}
+
+      <OutfitSuggestionCard suggestion={entry.outfitSuggestion} loading={isLoading && !forecast} />
     </div>
   );
 }

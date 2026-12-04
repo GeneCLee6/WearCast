@@ -3,7 +3,7 @@ import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { Moon, Sun } from 'lucide-react';
 import './App.css';
 import { CityListPage } from './presentation/pages/CityListPage';
-import { CityDetailPage } from './presentation/pages/CityDetailPage';
+import { CityDetailAside, CityDetailPage } from './presentation/pages/CityDetailPage';
 import { useTheme } from './presentation/hooks/useTheme';
 import { useTemperatureUnit } from './presentation/hooks/useTemperatureUnit';
 import { useApiStatusStore } from './application/stores/useApiStatusStore';
@@ -13,18 +13,15 @@ import { strings } from './presentation/strings';
 /**
  * App: the full-page app shell and the routing.
  *
- * Layout decision (DESIGN.md section 3, the responsive layout system):
- * content is no longer locked into a narrow centre column. The shell is a CSS Grid:
- *   - Wide screens (>=1024px): the saved-city sidebar on the left and the main content on the right,
- *     both visible at once. Selecting a city in the sidebar swaps the right side - no navigating
- *     back and forth between two screens.
+ * Layout decision (DESIGN.md section 3.0, the responsive layout system):
+ *   - Wide screens (>=1024px): a fixed-height app shell exactly one viewport tall. The page itself
+ *     never scrolls; three columns fill the screen - saved cities, the weather, and a rail holding
+ *     today's conditions, the outfit advice and the docked assistant. Only the city list, the
+ *     assistant transcript and (on short screens) the seven-day list scroll, each inside its own box.
  *   - Narrow screens (<1024px): fold back to the original single-column flow, showing either the
  *     list or the detail view. The PWA phone experience does not regress. Which region shows is
- *     driven by the `data-view` attribute plus media queries.
- *   - A slot for the future AI chat panel is already reserved (grid area `chat`, see
- *     ARCHITECTURE.md section 9). Adding <aside className="app__chat"> inside .app__body later is
- *     enough to turn wide screens into three columns - CSS detects it with :has(). No AI feature is
- *     implemented here.
+ *     driven by the `data-view` attribute plus media queries, and the assistant opens as a
+ *     full-screen sheet from a fixed launcher.
  *
  * Routing decision record (v1.2, replacing the earlier useState switch):
  * with only two screens in the MVP, switching on useState was a reasonable KISS choice. From v1.2
@@ -141,12 +138,15 @@ export default function App() {
         </main>
 
         {/*
-          The AI assistant occupies the third grid column reserved in DESIGN.md 3.0. Because the CSS
-          keys off `.app__body:has(.app__chat)`, mounting it here was the whole layout change - the
-          grid goes from two columns to three on its own, and collapses again while the panel is
-          closed.
+          The right-hand rail (DESIGN.md 3.0): today's conditions and the outfit advice on top, the
+          assistant docked beneath them. Below 1024px the rail simply follows the main area, so the
+          phone flow keeps its order, and the assistant turns into a launcher plus full-screen sheet.
+          The day view has no aside: on wide screens the assistant takes the whole rail there.
         */}
-        <ChatPanel activeCityId={selectedCityId} />
+        <div className="app__rail">
+          {selectedCityId && !selectedDate && <CityDetailAside cityId={selectedCityId} />}
+          <ChatPanel activeCityId={selectedCityId} />
+        </div>
       </div>
     </div>
   );

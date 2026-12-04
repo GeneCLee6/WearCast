@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Send, Sparkles, X } from 'lucide-react';
 import { useChatStore } from '../../application/stores/useChatStore';
+import { useMediaQuery, WIDE_LAYOUT_QUERY } from '../hooks/useMediaQuery';
 import { strings } from '../strings';
 
 interface ChatPanelProps {
   /** The city on screen, so "here" and "this city" have a referent in the conversation */
   activeCityId: string | null;
 }
+
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+const TITLE_ID = 'chat-title';
 
 /**
  * ChatPanel: the assistant's interface.
@@ -15,8 +19,12 @@ interface ChatPanelProps {
  * builds no prompt, calls no API, and knows nothing about tools or models. Everything it does goes
  * through useChatStore.
  *
- * The panel occupies the third grid column reserved in DESIGN.md 3.0, which is why adding it needed
- * no layout rewrite: the CSS switches from two columns to three as soon as `.app__chat` exists.
+ * Two shapes, chosen by viewport (DESIGN.md 3.5):
+ *   - Wide screens (>= 1024px): docked at the foot of the right-hand rail and always visible. The
+ *     transcript scrolls inside the panel and the input stays pinned at the bottom, so reaching the
+ *     assistant never means scrolling the page. There is no launcher and no close button.
+ *   - Narrow screens: a fixed launcher button opens a full-screen modal sheet. Opening it moves focus
+ *     to the input, Tab stays inside the sheet, Escape closes it, and focus returns to the launcher.
  */
 export function ChatPanel({ activeCityId }: ChatPanelProps) {
   const messages = useChatStore((s) => s.messages);
@@ -25,15 +33,31 @@ export function ChatPanel({ activeCityId }: ChatPanelProps) {
   const isOpen = useChatStore((s) => s.isOpen);
   const toggleOpen = useChatStore((s) => s.toggleOpen);
   const ask = useChatStore((s) => s.ask);
+  const isDocked = useMediaQuery(WIDE_LAYOUT_QUERY);
 
   const [draft, setDraft] = useState('');
   const transcriptRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const isSheetOpen = !isDocked && isOpen;
+  const wasSheetOpen = useRef(isSheetOpen);
 
   // Keep the newest message in view as the conversation grows
   useEffect(() => {
     const element = transcriptRef.current;
     if (element) element.scrollTop = element.scrollHeight;
-  }, [messages, status]);
+  }, [messages, status, isSheetOpen]);
+
+  // Sheet focus management: into the input on open, back to the launcher on close
+  useEffect(() => {
+    if (isSheetOpen) {
+      inputRef.current?.focus();
+    } else if (wasSheetOpen.current && !isDocked) {
+      launcherRef.current?.focus();
+    }
+    wasSheetOpen.current = isSheetOpen;
+  }, [isSheetOpen, isDocked]);
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -42,9 +66,30 @@ export function ChatPanel({ activeCityId }: ChatPanelProps) {
     void ask(question, activeCityId);
   }
 
-  if (!isOpen) {
+  function handleSheetKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      toggleOpen();
+      return;
+    }
+    if (event.key !== 'Tab' || !panelRef.current) return;
+    // Keep keyboard focus inside the modal sheet
+    const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  if (!isDocked && !isOpen) {
     return (
-      <button type="button" className="chat-launcher" onClick={toggleOpen}>
+      <button type="button" ref={launcherRef} className="chat-launcher" onClick={toggleOpen} aria-haspopup="dialog">
         <Sparkles size={16} aria-hidden="true" />
         {strings.chat.open}
       </button>
@@ -52,15 +97,24 @@ export function ChatPanel({ activeCityId }: ChatPanelProps) {
   }
 
   return (
-    <aside className="app__chat chat" aria-label={strings.chat.title}>
+    <section
+      ref={panelRef}
+      className={`app__chat chat ${isDocked ? 'chat--docked' : 'chat--sheet'}`}
+      aria-labelledby={TITLE_ID}
+      role={isDocked ? undefined : 'dialog'}
+      aria-modal={isDocked ? undefined : true}
+      onKeyDown={isDocked ? undefined : handleSheetKeyDown}
+    >
       <header className="chat__header">
-        <h2 className="chat__title">
+        <h2 className="chat__title" id={TITLE_ID}>
           <Sparkles size={16} aria-hidden="true" />
           {strings.chat.title}
         </h2>
-        <button type="button" className="btn btn--icon" onClick={toggleOpen} aria-label={strings.chat.close}>
-          <X size={16} aria-hidden="true" />
-        </button>
+        {!isDocked && (
+          <button type="button" className="btn btn--icon" onClick={toggleOpen} aria-label={strings.chat.close}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        )}
       </header>
 
       <div className="chat__transcript" ref={transcriptRef}>
@@ -105,6 +159,7 @@ export function ChatPanel({ activeCityId }: ChatPanelProps) {
 
       <form className="chat__form" onSubmit={handleSubmit}>
         <input
+          ref={inputRef}
           type="text"
           className="chat__input"
           value={draft}
@@ -124,6 +179,6 @@ export function ChatPanel({ activeCityId }: ChatPanelProps) {
       </form>
 
       <p className="chat__footnote">{strings.chat.footnote}</p>
-    </aside>
+    </section>
   );
 }

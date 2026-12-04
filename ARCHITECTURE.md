@@ -362,7 +362,8 @@ The approach:
 
 ### 9.5 Layout
 
-The layout in `DESIGN.md` 3.0 already reserves a chat panel region. From 1440px upwards, the grid
-switches from two columns to three as soon as an `.app__chat` element is present in the DOM, so
-adding `<aside className="app__chat">` is enough - no layout rewrite, and narrower screens are
-unaffected.
+From 1024px the app shell is one viewport tall and three columns wide: saved cities, the weather,
+and a rail that holds the condition tiles and outfit advice above the docked `ChatPanel`, so the
+assistant is always on screen without scrolling the page. Below 1024px the panel becomes a fixed
+launcher that opens a full-screen modal sheet. The rail lives in `App.tsx` beside the main area,
+with the aside rendered by `CityDetailAside`. Details are in `DESIGN.md` 3.0.1 and 3.5.

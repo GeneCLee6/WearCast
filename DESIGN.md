@@ -110,32 +110,45 @@ app shell that genuinely uses horizontal space on wide screens.
 
 | Breakpoint | Layout | Notes |
 |---|---|---|
-| `< 1024px` (phones, portrait tablets) | **Single column** | List and detail are mutually exclusive, preserving the original PWA phone flow with a "Back to cities" link |
-| `>= 1024px` (desktop, landscape tablets) | **Two columns**: sidebar + main | The saved-city sidebar is pinned left, the selected city fills the right. Both visible at once, no screen switching |
-| `>= 1280px` | Main content splits in two | Left: current conditions, hourly, seven-day forecast. Right: condition tiles and outfit advice |
-| `>= 1440px` (only with a chat panel present) | **Three columns**: sidebar + main + panel | Reserved for the AI chat panel (see `ARCHITECTURE.md` section 9); not implemented yet |
+| `< 1024px` (phones, portrait tablets) | **Single column** | List and detail are mutually exclusive, preserving the original PWA phone flow with a "Back to cities" link. The assistant is a fixed launcher that opens a full-screen sheet |
+| `>= 1024px` (desktop, landscape tablets) | **Fixed-height shell, three columns**: sidebar + weather + rail | Exactly one viewport tall; the page never scrolls (section 3.0.1) |
+| `>= 1440px` | Same three columns | More padding only |
+| `>= 1024px` and height `>= 960px` | Same three columns | The full-size hero and roomier cards come back |
 
-**Grid areas:**
+**Grid areas (>= 1024px):**
 
 ```
->=1024px                          >=1440px (once an AI chat panel exists)
-┌──────── header ─────────┐       ┌────────── header ──────────┐
-│ sidebar │     main      │       │ sidebar │  main  │  chat   │
-│ (cities)│ (forecast +   │       │         │        │  (AI)   │
-│         │  advice)      │       │         │        │         │
-└─────────┴───────────────┘       └─────────┴────────┴─────────┘
+┌──────────────────── header ────────────────────┐
+│ sidebar  │ main (weather)      │ rail           │
+│ (cities, │ hero                │ conditions     │
+│  scrolls │ next 24 hours       │ what to wear   │
+│  if long)│ 7-day (fills rest)  │ AI assistant   │
+│          │                     │ (fills rest,   │
+│          │                     │  input pinned) │
+└──────────┴─────────────────────┴────────────────┘
 ```
 
-- `header`: sticky, containing the app title, the °C/°F toggle and the theme toggle.
-- `sidebar`: sticky and independently scrollable, so the list stays put while the main area scrolls.
+- `header`: the app title, the °C/°F toggle and the theme toggle.
+- `sidebar`: independently scrollable once there are more cities than fit.
+- `rail`: today's condition tiles and the outfit advice on top, the docked assistant beneath them.
+  In the day drill-down and on the `/` route there is no aside, so the assistant takes the whole rail.
 - The selected city card is outlined in the accent colour and carries `aria-current="page"`.
 - With no city selected on a wide screen (the `/` route), the main area shows a guiding empty state
   rather than blank space.
 
-**How the third column arrives (important):** it is not a pre-cut empty column - that would leave an
-obvious hole before there is anything to put in it. The CSS uses `.app__body:has(.app__chat)`, so
-adding `<aside className="app__chat">` inside `.app__body` switches wide screens from two columns to
-three automatically, **with no layout rewrite**.
+#### 3.0.1 The no-page-scroll rule (wide screens)
+
+Reaching the assistant must never mean scrolling past the forecast, so from 1024px the shell is
+`100dvh` tall and `document.documentElement.scrollHeight` never exceeds the viewport. Only three
+areas may scroll, each inside its own box: the saved-city list, the assistant transcript, and - only
+when the screen is too short for all seven rows - the seven-day list. Everything else is sized to fit
+rather than hidden: the hero is a single band (place and condition on the left, icon and temperature
+on the right), and cards, tiles and rows use a tighter rhythm, with an extra step below 760px of
+height. All of 1920x1080, 1440x900, 1366x768 and 1280x720 fit with every row visible.
+
+The rail is a sibling of the main area in the DOM, not part of the detail page, which is what lets
+the docked assistant share a column with the conditions. Below 1024px it simply follows the main
+area, so the phone order is unchanged: hero, hourly, seven days, conditions, outfit advice.
 
 **Mobile must not regress:** any wide-screen layout change must be verified against the `< 1024px`
 single-column flow. WearCast is a PWA and the phone remains the primary context.
@@ -170,9 +183,9 @@ single-column flow. WearCast is a PWA and the phone remains the primary context.
 - Condition tiles: feels-like, humidity, wind, pressure, sunrise and sunset.
 - The outfit advice card (section 3.3).
 - Arrangement varies by breakpoint (section 3.0):
-  - `< 1280px`: stacked top to bottom.
-  - `>= 1280px`: left column holds the hero, hourly strip and seven-day forecast; right column holds
-    the condition tiles and outfit advice, so the page does not become one long scroll.
+  - `< 1024px`: stacked top to bottom.
+  - `>= 1024px`: the weather column holds the hero, hourly strip and seven-day forecast; the rail
+    holds the condition tiles and outfit advice above the docked assistant.
 - The "Back to cities" link only appears below 1024px. On wide screens the sidebar is always present,
   so a back button would be meaningless.
 
@@ -209,6 +222,21 @@ hundred kilobytes to a PWA bundle and then need overriding to match those tokens
   probability is not zero, and a zero-height bar would assert a forecast the provider never made.
 - The precipitation legend sits in the card heading rather than inside the SVG, where it collided
   with the hour labels.
+
+### 3.5 AI assistant panel
+
+`ChatPanel` has two shapes, chosen with `useMediaQuery` because the breakpoint changes semantics and
+focus handling, not just appearance:
+
+- **Wide screens (>= 1024px): docked.** It fills the bottom of the rail and is always visible - no
+  launcher and no close button. The transcript scrolls inside the panel and the input is pinned at
+  its foot. When the server has no `ANTHROPIC_API_KEY`, the error appears in the transcript like any
+  other reply and the rest of the panel stays usable.
+- **Narrow screens: launcher plus full-screen sheet.** A fixed "Ask the assistant" button opens a
+  modal sheet (`role="dialog"`, `aria-modal`) covering the screen, so the input is visible without
+  scrolling and the on-screen keyboard cannot hide half a floating panel. Opening it focuses the
+  input, Tab stays inside the sheet, Escape or the close button closes it, and focus returns to the
+  launcher. Touch targets are 44px and the input text is 16px so iOS does not zoom on focus.
 
 ## 4. Icons
 
