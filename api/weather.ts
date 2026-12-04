@@ -1,5 +1,5 @@
-import { createJsonEndpoint } from './_serverless.ts';
-import { handleWeatherProxy } from './_weatherProxy.ts';
+import { createJsonEndpoint } from './_serverless.js';
+import { handleWeatherProxy } from './_weatherProxy.js';
 
 /**
  * /api/weather - the Vercel serverless function entry point for the weather reverse proxy.

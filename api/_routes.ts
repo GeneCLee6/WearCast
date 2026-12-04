@@ -1,6 +1,6 @@
-import type { ApiBodyRouteHandler, ApiRouteHandler } from './_serverless.ts';
-import { handleWeatherProxy } from './_weatherProxy.ts';
-import { handleChatProxy } from './_chatProxy.ts';
+import type { ApiBodyRouteHandler, ApiRouteHandler } from './_serverless.js';
+import { handleWeatherProxy } from './_weatherProxy.js';
+import { handleChatProxy } from './_chatProxy.js';
 
 /**
  * The server-side route table.
