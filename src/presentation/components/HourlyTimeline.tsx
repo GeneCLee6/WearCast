@@ -111,7 +111,9 @@ export function HourlyTimeline({ hourly, now, utcOffsetSeconds }: HourlyTimeline
         </ol>
       </div>
 
-      <table className="visually-hidden">
+      {/* A table ignores height: 1px, so the wrapper (not the table) is the visually hidden box. */}
+      <div className="visually-hidden">
+      <table>
         <caption>{strings.timeline.tableCaption}</caption>
         <thead>
           <tr>
@@ -136,6 +138,7 @@ export function HourlyTimeline({ hourly, now, utcOffsetSeconds }: HourlyTimeline
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
