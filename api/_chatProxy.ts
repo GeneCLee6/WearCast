@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { jsonError, type ApiResult, type ServerEnv } from './_serverless.ts'
-import { runTool, TOOL_DEFINITIONS, type ToolCity } from './_chatTools.ts'
+import { jsonError, type ApiResult, type ServerEnv } from './_serverless.js'
+import { runTool, TOOL_DEFINITIONS, type ToolCity } from './_chatTools.js'
 
 /**
  * /api/chat - the AI assistant's server side.

@@ -1,5 +1,5 @@
-import { createJsonBodyEndpoint } from './_serverless.ts'
-import { handleChatProxy } from './_chatProxy.ts'
+import { createJsonBodyEndpoint } from './_serverless.js'
+import { handleChatProxy } from './_chatProxy.js'
 
 /**
  * /api/chat - the AI assistant endpoint.

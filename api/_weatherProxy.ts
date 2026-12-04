@@ -13,7 +13,7 @@
  * endpoint.
  */
 
-import { jsonError, type ApiResult, type ServerEnv } from './_serverless.ts';
+import { jsonError, type ApiResult, type ServerEnv } from './_serverless.js';
 
 /**
  * Server-side environment variables. The type lives in _serverless.ts and is shared by every route;

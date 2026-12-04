@@ -1,7 +1,7 @@
-import { generateOutfitSuggestion } from '../src/domain/usecases/GenerateOutfitSuggestion.ts'
-import type { WeatherForecast } from '../src/domain/entities/WeatherForecast.ts'
-import type { ServerEnv } from './_serverless.ts'
-import { handleWeatherProxy } from './_weatherProxy.ts'
+import { generateOutfitSuggestion } from '../src/domain/usecases/GenerateOutfitSuggestion.js'
+import type { WeatherForecast } from '../src/domain/entities/WeatherForecast.js'
+import type { ServerEnv } from './_serverless.js'
+import { handleWeatherProxy } from './_weatherProxy.js'
 
 /**
  * The tools the assistant is allowed to call.
