@@ -5,9 +5,8 @@
  * Layout system (DESIGN.md 3.0): full page, never locked to a narrow centre column.
  *   < 1024px: single column; the list and the detail view are mutually exclusive, driven by
  *             .app[data-view].
- *   >= 1024px: two columns (sidebar + main content), both visible at once.
- *   >= 1440px with an .app__chat element present: three columns automatically. That is where the AI
- *             assistant sits; below that width it becomes a floating panel instead.
+ *   >= 1024px: a fixed-height shell, one viewport tall, that never scrolls as a page. Three columns:
+ *             saved cities | weather | rail (conditions, outfit advice, docked AI assistant).
  */
 
 /* ============================================================
@@ -284,6 +283,19 @@
 .app__main {
   min-width: 0;
   padding: 16px;
+}
+
+/*
+ * The rail follows the main area. Below 1024px that keeps the phone order (conditions and outfit
+ * advice after the seven-day forecast); the bottom padding keeps the last card clear of the fixed
+ * assistant launcher.
+ */
+.app__rail {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px 88px;
 }
 
 .app__empty {
@@ -1044,6 +1056,11 @@
     display: none;
   }
 
+  /* The rail continues the detail flow directly, at the same gap the cards use between themselves */
+  .app[data-view='detail'] .app__main {
+    padding-bottom: 12px;
+  }
+
   .city-list__footer {
     margin-top: 4px;
   }
@@ -1058,38 +1075,111 @@
   }
 }
 
-/* Wide screens (>= 1024px): sidebar and main content visible together */
+/*
+ * Wide screens (>= 1024px): a fixed-height app shell exactly one viewport tall. The document never
+ * scrolls - reaching the assistant must not mean scrolling past the forecast. Three columns fill the
+ * screen: saved cities | weather | rail (conditions, outfit advice, docked assistant). The only
+ * internal scroll areas are the city list, the assistant transcript and, on short screens, the
+ * seven-day list; everything else is sized to fit from 1280x720 up.
+ */
 @media (min-width: 1024px) {
+  .app {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
   .app__header {
-    padding: 12px 24px;
+    position: static;
+    padding: 8px 24px;
   }
 
   .app__banner {
-    margin: 12px 24px 0;
+    margin: 10px 24px 0;
   }
 
   .app__body {
-    grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
-    grid-template-areas: 'sidebar main';
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: clamp(290px, 22vw, 350px) minmax(0, 1fr) clamp(300px, 29vw, 450px);
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'sidebar main rail';
     align-items: stretch;
-    /* 59px is roughly the sticky header height, so the sidebar divider spans a full viewport */
-    min-height: calc(100vh - 59px);
   }
 
   .app__sidebar {
     grid-area: sidebar;
-    padding: 18px 14px 18px 24px;
+    min-height: 0;
+    padding: 16px 14px 16px 20px;
     border-right: 1px solid var(--border-subtle);
-    /* The sidebar scrolls independently, so the list stays put while the main area scrolls */
-    position: sticky;
-    top: 59px;
-    height: calc(100vh - 59px);
+    /* The list is capped (MAX_SAVED_CITIES) so it fits; scrolling is only a last resort for a very
+       large legacy list saved before the cap existed */
     overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .city-list__cards {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  .city-list__cards--dense {
+    gap: 5px;
+  }
+
+  /* Over-cap legacy lists: one-line cards (name, country and temperature) so all of them stay on
+     screen. The condition text is still on the city's detail view. */
+  .city-list__cards--dense .city-card__main {
+    grid-template-areas: 'name country readout';
+    align-items: baseline;
+    padding: 5px 12px;
+  }
+
+  .city-list__cards--dense .city-card__country {
+    margin-inline-start: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .city-list__cards--dense .city-card__readout {
+    align-self: center;
+  }
+
+  .city-list__cards--dense .city-card__condition {
+    display: none;
+  }
+
+  .city-list__cards--dense .city-card__name {
+    font-size: var(--text-base);
+  }
+
+  .city-list__cards--dense .city-card__temp {
+    font-size: var(--text-lg);
+  }
+
+  .city-list__cards--dense .city-card__readout .weather-icon {
+    width: 26px;
+    height: 26px;
   }
 
   .app__main {
     grid-area: main;
-    padding: 18px 24px 32px;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 20px;
+    /* Nothing in here scrolls: every module is sized to fit (DESIGN.md 3.0.1) */
+    overflow: hidden;
+  }
+
+  .app__rail {
+    grid-area: rail;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 20px 16px 0;
   }
 
   /* On wide screens the list is always visible, so a back button would be meaningless */
@@ -1104,85 +1194,469 @@
   .app__empty-hint--narrow {
     display: none;
   }
-}
 
-/*
- * Desktop (>= 1280px): the main content splits into two columns and fills the page height.
- * Left column is the timeline (now, hourly, seven days); right column is the summary
- * (condition tiles and outfit advice).
- */
-@media (min-width: 1280px) {
-  .detail__grid {
-    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
-    grid-template-areas:
-      'hero aside'
-      'hourly aside'
-      'forecast aside';
-    grid-template-rows: auto auto 1fr;
-    align-items: start;
-    gap: 14px;
+  /* ---- Weather column: hero, hourly and seven days stacked to fill the height ---- */
+
+  .detail,
+  .day-detail {
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
+  .detail__grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .card {
+    padding: 14px 16px;
+  }
+
+  .card__title {
+    margin-bottom: 8px;
+    font-size: var(--text-xs);
+  }
+
+  /* The hero becomes a single band: place and condition text on the left, icon and temperature on
+     the right. Stacking them cost about 120px of height for no extra information. */
   .detail__hero {
-    grid-area: hero;
-    padding: 30px;
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    align-content: center;
+    padding: 14px 22px;
+  }
+
+  .detail__hero p {
+    line-height: 1.35;
+  }
+
+  .detail__hero > * {
+    grid-column: 1;
+  }
+
+  .detail__hero > .detail__now,
+  .detail__hero > .detail__hero-loading {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-self: center;
+    margin: 0;
+  }
+
+  .detail__now .weather-icon {
+    width: 64px;
+    height: 64px;
+  }
+
+  .detail__temp {
+    font-size: 3.5rem;
+  }
+
+  .detail__city {
+    font-size: var(--text-xl);
+  }
+
+  .detail__condition {
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  .detail__feels,
+  .detail__updated {
+    margin-top: 0;
+    font-size: var(--text-xs);
+  }
+
+  .detail__place {
+    margin-bottom: 2px;
+  }
+
+  .detail__condition {
+    margin-top: 2px;
   }
 
   .detail__hourly {
-    grid-area: hourly;
+    flex: 0 0 auto;
   }
 
+  .hourly {
+    padding-bottom: 4px;
+  }
+
+  .hourly__item {
+    flex-basis: 58px;
+    gap: 0;
+    padding: 5px 4px;
+    line-height: 1.35;
+  }
+
+  .hourly__item .weather-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  /* The seven-day card takes whatever height is left, and its rows spread out to fill it */
   .detail__forecast {
-    grid-area: forecast;
+    flex: 1 1 auto;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
   }
 
-  .detail__aside {
-    grid-area: aside;
-  }
-
-  /* The seven-day list absorbs the remaining height, so the lower half is not left empty */
   .detail__forecast .forecast {
-    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
     justify-content: space-between;
   }
 
   .detail__forecast .forecast__row {
-    padding: 11px 6px;
+    padding: 3px 6px;
+  }
+
+  .forecast__weekday,
+  .forecast__date {
+    line-height: 1.25;
+  }
+
+  .forecast__row .weather-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  /* ---- Rail: conditions and outfit advice, then the docked assistant ---- */
+
+  /* Sized by content: the outfit card shows a capped number of items with "+N more", so this block
+     has a bounded height and the assistant below takes the rest */
+  .detail__aside {
+    flex: 0 0 auto;
+    gap: 12px;
+  }
+
+  /* Conditions as a dense two-column readout (label left, value right) instead of tiles: the same
+     eight values in about half the height, which goes to the assistant below */
+  .detail__conditions {
+    container-type: inline-size;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+  }
+
+  .stats__tile {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'icon label value note';
+    align-items: center;
+    gap: 0 6px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: none;
+  }
+
+  .stats__label {
+    line-height: 1.3;
+  }
+
+  .stats__note {
+    font-size: 0.6875rem;
+    white-space: nowrap;
+  }
+
+  /* A narrow rail (1024px class): label above value, still two columns */
+  @container (max-width: 300px) {
+    .stats__tile {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: 5px;
+      padding: 3px 0 4px;
+    }
+
+    .stats__label {
+      flex: 1 1 calc(100% - 24px);
+    }
+
+    .stats__icon {
+      align-self: center;
+    }
+  }
+
+  /* Sidebar cards: two lines (name; country and condition) so a full list of MAX_SAVED_CITIES fits
+     at 1280x720, and the DESIGN.md 2 card temperature size keeps the name readable */
+  .city-card__main {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name name readout'
+      'country condition condition';
+    column-gap: 0;
+    padding: 9px 12px;
+  }
+
+  .city-card__readout {
+    margin-inline-start: 10px;
+  }
+
+  .city-card__condition {
+    margin-top: 0;
+    line-height: 1.4;
+  }
+
+  .city-card__condition::before {
+    content: '·';
+    margin-inline: 5px;
+  }
+
+  .city-list__cards {
+    gap: 8px;
+  }
+
+  .city-card__temp {
+    font-size: var(--text-xl);
+  }
+
+  .city-card__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .city-card__readout .weather-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .stats__icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .stats__value {
+    margin-top: 0;
+    font-size: var(--text-sm);
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  /* ---- Assistant intro: example prompts as compact chips ---- */
+
+  .chat__intro-text {
+    margin-bottom: 8px;
+    font-size: var(--text-xs);
+    line-height: 1.45;
+  }
+
+  .chat__examples {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .chat__example {
+    width: auto;
+    padding: 4px 9px;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-xs);
+    line-height: 1.4;
+  }
+
+  .outfit__list {
+    gap: 7px;
+  }
+
+  .outfit__item {
+    gap: 9px;
+    align-items: center;
+    font-size: var(--text-sm);
+    line-height: 1.4;
+  }
+
+  .outfit__icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .outfit__item {
+    line-height: 1.35;
+  }
+
+  /* The docked assistant: tighter chrome, so the transcript gets the height */
+  .chat {
+    padding: 12px 14px;
+  }
+
+  .chat__header {
+    margin-block-end: 6px;
+  }
+
+  .chat__form {
+    margin-block-start: 8px;
+  }
+
+  .chat__footnote {
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+
+  /* ---- Day drill-down: fits the weather column without scrolling ---- */
+
+  .day-detail {
+    gap: 12px;
+  }
+
+  .day-detail__back {
+    padding-block: 7px;
+  }
+
+  /* Hour by hour wraps into rows that fill the card instead of scrolling sideways */
+  .day-detail__hours {
+    container-type: inline-size;
+  }
+
+  .day-detail__hours .hourly {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .day-detail__hours .hourly__item {
+    padding: 4px 2px;
+    gap: 0;
+    line-height: 1.3;
+  }
+
+  .day-detail__hours .hourly__item .weather-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .day-detail__hours .hourly__temp {
+    font-size: var(--text-sm);
+  }
+
+  @container (max-width: 560px) {
+    .day-detail__hours .hourly {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
+  }
+
+  /* The chart shares the column with the header and the hours, so it is capped in height */
+  .day-detail__chart .chart {
+    max-height: 32dvh;
+  }
+}
+
+/* 1024-1279px: the weather column is narrow, so the seven-day rows use the phone column template,
+   and the side columns are rebalanced so the rail (and the assistant in it) gets more width */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .app__body {
+    grid-template-columns: 250px minmax(0, 1fr) 330px;
+  }
+
+  /* The condition text already names the weather; the icon goes so the city name keeps its room */
+  .city-card__readout .weather-icon {
+    display: none;
+  }
+
+  .forecast__row {
+    grid-template-columns: minmax(58px, 1fr) 30px 42px 42px minmax(60px, 2fr) 42px;
+    gap: 7px;
+  }
+}
+
+/* Short screens (720px class): shave the vertical rhythm so all seven days still fit */
+@media (min-width: 1024px) and (max-height: 760px) {
+  .detail__grid,
+  .detail__aside,
+  .app__rail {
+    gap: 10px;
+  }
+
+  .detail__hero {
+    padding-block: 12px;
+  }
+
+  .card {
+    padding-block: 12px;
+  }
+
+  .hourly__item {
+    padding-block: 4px;
+  }
+
+  .detail__forecast .forecast__row {
+    padding-block: 2px;
   }
 }
 
 /* Extra-wide screens (>= 1440px): more breathing room */
 @media (min-width: 1440px) {
   .app__main {
-    padding: 22px 32px 40px;
+    padding: 20px 28px;
   }
 
   .app__sidebar {
-    padding: 22px 16px 22px 32px;
+    padding: 20px 16px 20px 28px;
+  }
+
+  .app__rail {
+    padding: 20px 28px 20px 0;
+  }
+}
+
+/* Tall screens: room for the full-size hero again */
+@media (min-width: 1024px) and (min-height: 960px) {
+  .detail__hero {
+    padding: 28px 30px;
+  }
+
+  .detail__now .weather-icon {
+    width: 96px;
+    height: 96px;
   }
 
   .detail__temp {
     font-size: 4.75rem;
   }
-}
 
-/*
- * Extra-wide screens (>= 1440px) with an AI chat panel present: switch to three columns.
- * The rule keys off :has(), so it matches only while the assistant panel is actually open. Closing
- * the panel removes .app__chat from the DOM and the grid collapses back to two columns on its own -
- * no empty third column left behind.
- */
-@media (min-width: 1440px) {
-  .app__body:has(.app__chat) {
-    grid-template-columns: minmax(300px, 360px) minmax(0, 1fr) minmax(320px, 400px);
-    grid-template-areas: 'sidebar main chat';
+  .detail__city {
+    font-size: var(--text-2xl);
   }
 
-  .app__chat {
-    grid-area: chat;
-    min-width: 0;
-    padding: 22px 32px 40px 14px;
-    border-left: 1px solid var(--border-subtle);
+  .detail__condition {
+    font-size: var(--text-lg);
+  }
+
+  .detail__feels,
+  .detail__updated {
+    font-size: var(--text-sm);
+  }
+
+  .hourly__item {
+    padding: 9px 6px;
+  }
+
+  .hourly__item .weather-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .detail__forecast .forecast__row {
+    padding: 8px 6px;
+  }
+
+  .card {
+    padding: 18px;
+  }
+
+  .card__title {
+    margin-bottom: 12px;
   }
 }
 
@@ -1223,6 +1697,8 @@
 .forecast__open {
   position: absolute;
   inset: 0;
+  /* Above the range bar (which is positioned too), so a click anywhere on the row opens the day */
+  z-index: 1;
   border: none;
   background: transparent;
   border-radius: var(--radius-sm);
@@ -1377,24 +1853,25 @@
    ============================================================ */
 
 /*
- * Two very different shapes for the same component.
+ * Two shapes for the same component (DESIGN.md 3.5).
  *
- * On wide screens the panel is the third grid column reserved in DESIGN.md 3.0 - a sibling of the
- * sidebar and main content, always in view.
+ * Wide screens: .chat--docked fills the bottom of the right-hand rail, below the conditions and
+ * outfit advice. It is always visible; the transcript scrolls inside it and the input stays pinned at
+ * its foot, so the page itself never has to scroll.
  *
- * Below 1440px there is no room for a third column, so it becomes a floating sheet anchored to the
- * bottom-right, and a small launcher button when closed. The alternative - squeezing a third column
- * onto a phone - would push the forecast off screen, and the forecast is what people came for.
+ * Narrow screens: a fixed launcher button, which opens .chat--sheet - a full-screen modal sheet with
+ * the input visible straight away. A floating mini panel would leave the keyboard covering half of it.
  */
 
 .chat-launcher {
   position: fixed;
-  inset-block-end: 18px;
+  inset-block-end: max(18px, env(safe-area-inset-bottom));
   inset-inline-end: 18px;
   z-index: 30;
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   padding: 11px 16px;
   border: none;
   border-radius: var(--radius-pill);
@@ -1419,19 +1896,46 @@
 }
 
 .chat {
-  position: fixed;
-  inset-block-end: 18px;
-  inset-inline-end: 18px;
-  z-index: 30;
   display: flex;
   flex-direction: column;
-  width: min(380px, calc(100vw - 36px));
-  max-height: min(560px, calc(100vh - 100px));
+  min-width: 0;
   padding: 14px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--shadow-sm);
+}
+
+.chat--docked {
+  flex: 1 1 0;
+  /* Enough for the header, a few lines of transcript and the input, however tall the cards above */
+  min-height: 230px;
+}
+
+.chat--sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  height: 100dvh;
+  padding: max(14px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Phone touch targets: 44px, and 16px input text so iOS does not zoom the page on focus */
+.chat--sheet .btn--icon {
+  width: 44px;
+  height: 44px;
+}
+
+.chat--sheet .chat__input {
+  min-height: 44px;
+  font-size: 1rem;
+}
+
+.chat--sheet .chat__send {
+  min-width: 44px;
 }
 
 .chat__header {
@@ -1452,13 +1956,78 @@
   color: var(--text-primary);
 }
 
+/*
+ * The transcript never scrolls. It is bottom-aligned, so the newest exchange sits above the input
+ * and older messages overflow off the top edge, where they are clipped and marked hidden by
+ * ChatPanel; the "Earlier messages (N)" control in the header opens them in a dialog.
+ */
 .chat__transcript {
-  flex: 1;
-  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+/* Read top-down: the intro before the first question, and a single answer taller than the panel */
+.chat__transcript--top {
+  justify-content: flex-start;
+}
+
+.chat__message--clipped {
+  visibility: hidden;
+}
+
+.chat__message--collapsed {
+  display: none;
+}
+
+/* The start of an over-long answer, faded where it is cut; the full text is in the dialog */
+.chat__message--truncated {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(180deg, #000 calc(100% - 36px), transparent);
+}
+
+.chat__earlier-row {
+  display: flex;
+  justify-content: center;
+  margin-block-end: 6px;
+}
+
+.chat__example-item--clipped {
+  visibility: hidden;
+}
+
+.chat__earlier {
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chat__earlier:hover {
+  border-color: var(--accent);
+}
+
+.chat--sheet .chat__earlier {
+  min-height: 44px;
+}
+
+.chat__earlier-list {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  padding-inline-end: 4px;
 }
 
 .chat__intro-text {
@@ -1571,20 +2140,268 @@
   color: var(--text-muted);
 }
 
-/*
- * From 1440px the panel stops floating and becomes the third column proper, sitting in the grid
- * alongside the sidebar and main content.
- */
-@media (min-width: 1440px) {
-  .chat {
-    position: static;
-    width: auto;
-    max-height: none;
-    box-shadow: none;
+/* ============================================================
+   Saved-city cap (MAX_SAVED_CITIES)
+   ============================================================ */
+
+.city-list__title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.city-list__count {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.city-list__count--full {
+  color: var(--warning-text);
+}
+
+/* Reaching the cap swaps the drag hint for the limit note, in the warning colours */
+.city-list__hint--limit {
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  background: var(--warning-surface);
+  color: var(--warning-text);
+  line-height: 1.45;
+}
+
+.add-city__input:disabled,
+.add-city__locate:disabled {
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   Card title row with a trailing control (outfit "+N more")
+   ============================================================ */
+
+.card__title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card__title-row .card__title {
+  flex: 1 1 auto;
+}
+
+.card__more {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.card__more:hover {
+  border-color: var(--accent);
+}
+
+/* ============================================================
+   Dialog (outfit advice, earlier assistant messages)
+   ============================================================ */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(8, 12, 24, 0.52);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, 100%);
+  max-height: min(640px, calc(100dvh - 32px));
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-lift);
+}
+
+.dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.dialog__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+/* A modal overlay, not a page module: a very long history may scroll here */
+.dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (max-width: 1023px) {
+  .dialog__close {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ============================================================
+   Next 24 hours as a curve (wide screens)
+   ============================================================ */
+
+.timeline {
+  container-type: inline-size;
+  /* Room at both ends so the first and last labels are not cut by the card edge */
+  padding-inline: 18px;
+}
+
+.timeline__plot {
+  position: relative;
+  height: 50px;
+  margin-top: 18px;
+}
+
+.timeline__svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.timeline__area {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.timeline__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.timeline__rain {
+  fill: var(--temp-cold);
+  opacity: 0.45;
+}
+
+.timeline__point {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  transform: translate(-50%, -50%);
+}
+
+.timeline__point--now {
+  width: 11px;
+  height: 11px;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.timeline__temp {
+  position: absolute;
+  bottom: calc(100% + 3px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.timeline__marks {
+  position: relative;
+  list-style: none;
+  height: 40px;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+/* Time on top; icon and chance of rain side by side underneath, to keep the card short */
+.timeline__mark {
+  position: absolute;
+  top: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    'time time'
+    'icon pop';
+  justify-items: center;
+  align-items: center;
+  column-gap: 2px;
+  min-width: 44px;
+  transform: translateX(-50%);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  color: var(--text-secondary);
+}
+
+.timeline__time {
+  grid-area: time;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  font-weight: 600;
+}
+
+.timeline__mark--now .timeline__time {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.timeline__mark .weather-icon {
+  grid-area: icon;
+  width: 22px;
+  height: 22px;
+}
+
+.timeline__pop {
+  grid-area: pop;
+  min-height: 1.25em;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* A narrow card keeps every other mark, so labels never collide */
+@container (max-width: 520px) {
+  .timeline__minor {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) and (min-height: 960px) {
+  .timeline__plot {
+    height: 72px;
   }
 
-  .chat-launcher {
-    inset-block-end: 22px;
-    inset-inline-end: 22px;
+  .timeline__marks {
+    height: 46px;
+  }
+
+  .timeline__mark .weather-icon {
+    width: 26px;
+    height: 26px;
   }
 }

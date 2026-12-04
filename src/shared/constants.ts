@@ -33,6 +33,14 @@ export const DEFAULT_FAVORITE_CITIES: City[] = [
 /** Weather cache lifetime in ms. ARCHITECTURE.md section 6 suggests 15-30 minutes; this is the midpoint. */
 export const WEATHER_CACHE_TTL_MS = 20 * 60 * 1000;
 
+/**
+ * The most cities the saved list may hold. One cap for every device: it is the largest number of
+ * cards that fit in the wide-screen sidebar at 1280x720 next to the add form and the footer note,
+ * so the list never needs to scroll (DESIGN.md 3.1). Enforced by ManageFavoriteCities.add, not just
+ * the UI.
+ */
+export const MAX_SAVED_CITIES = 5;
+
 /** How many days of forecast to request (see PRD.md 3.2) */
 export const FORECAST_DAYS = 7;
 

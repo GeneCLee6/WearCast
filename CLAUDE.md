@@ -92,7 +92,9 @@ sections 2 and 3.
 
 1. **Default saved cities**: Hsinchu (Taiwan) and Melbourne (Australia), defined in
    `src/shared/constants.ts` (see `ARCHITECTURE.md`). No refactor of the saved-city list may drop
-   these two defaults, and the list logic must always keep at least one city.
+   these two defaults, and the list logic must always keep at least one city. The list is also
+   capped at `MAX_SAVED_CITIES` (same file), enforced in `ManageFavoriteCities.add` with a typed
+   result; over-cap lists saved before the cap are never trimmed (`DESIGN.md` 3.1).
 2. **Outfit advice generation**: `domain/usecases/GenerateOutfitSuggestion.ts` is a pure list of rule
    functions. When changing behaviour, prefer **adding a rule** over modifying the predicate of an
    existing one (this mirrors the OCP section of `RULES.md`), and add the matching unit test.

@@ -5,6 +5,8 @@ import { useWeatherStore } from '../../application/stores/useWeatherStore';
 import { ForecastList } from '../components/ForecastList';
 import { DayDetailPage } from './DayDetailPage';
 import { HourlyStrip } from '../components/HourlyStrip';
+import { HourlyTimeline } from '../components/HourlyTimeline';
+import { useMediaQuery, WIDE_LAYOUT_QUERY } from '../hooks/useMediaQuery';
 import { ConditionStats } from '../components/ConditionStats';
 import { OutfitSuggestionCard } from '../components/OutfitSuggestionCard';
 import { WeatherIcon } from '../components/WeatherIcon';
@@ -42,6 +44,8 @@ export function CityDetailPage({
   const entry = useWeatherStore((s) => s.getEntry(cityId));
   const fetchWeather = useWeatherStore((s) => s.fetchWeather);
   const unit = useTemperatureUnit((s) => s.unit);
+  // Wide screens draw the next 24 hours as a curve that fits the card; phones keep the swipeable strip
+  const isWide = useMediaQuery(WIDE_LAYOUT_QUERY);
 
   // Opening this page directly - a shared deep link, or a reload - means the list page may never
   // have fetched this city, so the page triggers its own load rather than assuming it was reached
@@ -150,11 +154,19 @@ export function CityDetailPage({
         {forecast && forecast.hourly.length > 0 && (
           <section className="card detail__hourly">
             <h3 className="card__title">{strings.today.hourly}</h3>
-            <HourlyStrip
-              hourly={forecast.hourly}
-              now={forecast.fetchedAt}
-              utcOffsetSeconds={forecast.utcOffsetSeconds}
-            />
+            {isWide && forecast.hourly.length >= 2 ? (
+              <HourlyTimeline
+                hourly={forecast.hourly}
+                now={forecast.fetchedAt}
+                utcOffsetSeconds={forecast.utcOffsetSeconds}
+              />
+            ) : (
+              <HourlyStrip
+                hourly={forecast.hourly}
+                now={forecast.fetchedAt}
+                utcOffsetSeconds={forecast.utcOffsetSeconds}
+              />
+            )}
           </section>
         )}
 
@@ -164,18 +176,57 @@ export function CityDetailPage({
             <ForecastList daily={forecast.daily} onSelectDay={onSelectDay} />
           </section>
         )}
-
-        <aside className="detail__aside">
-          {forecast && (
-            <section className="card detail__conditions">
-              <h3 className="card__title">{strings.today.conditions}</h3>
-              <ConditionStats current={forecast.current} utcOffsetSeconds={forecast.utcOffsetSeconds} />
-            </section>
-          )}
-
-          <OutfitSuggestionCard suggestion={entry.outfitSuggestion} loading={isLoading && !forecast} />
-        </aside>
       </div>
+    </div>
+  );
+}
+
+/**
+ * CityDetailAside: today's condition tiles and the outfit advice for one city.
+ *
+ * Rendered by the app shell into the right-hand rail rather than inside CityDetailPage, so on wide
+ * screens it can share a column with the docked assistant (DESIGN.md 3.0). Below 1024px the rail
+ * follows the main area in the single-column flow, so the phone order is unchanged: hero, hourly,
+ * seven days, then conditions and outfit advice.
+ */
+/**
+ * Outfit items shown in the desktop rail before "+N more". Fewer on short screens, and fewer again in
+ * the narrow 1024px-class rail where each item wraps to two lines, so the assistant keeps its height.
+ */
+const OUTFIT_ITEMS_NARROW = 1;
+const OUTFIT_ITEMS_WIDE = 2;
+const OUTFIT_ITEMS_TALL = 4;
+const TALL_LAYOUT_QUERY = '(min-height: 900px)';
+const ROOMY_RAIL_QUERY = '(min-width: 1280px)';
+
+export function CityDetailAside({ cityId }: { cityId: string }) {
+  const city = useFavoriteCitiesStore((s) => s.cities.find((c) => c.id === cityId));
+  const entry = useWeatherStore((s) => s.getEntry(cityId));
+  const isWide = useMediaQuery(WIDE_LAYOUT_QUERY);
+  const isTall = useMediaQuery(TALL_LAYOUT_QUERY);
+  const hasRoomyRail = useMediaQuery(ROOMY_RAIL_QUERY);
+  if (!city) return null;
+
+  const forecast = entry.forecast;
+  const isLoading = entry.status === 'loading' || entry.status === 'idle';
+
+  return (
+    <div className="detail__aside" key={cityId}>
+      {forecast && (
+        <section className="card detail__conditions">
+          <h3 className="card__title">{strings.today.conditions}</h3>
+          <ConditionStats current={forecast.current} utcOffsetSeconds={forecast.utcOffsetSeconds} />
+        </section>
+      )}
+
+      {/* On the fixed-height desktop shell the card shows the top items and a "+N more" dialog */}
+      <OutfitSuggestionCard
+        suggestion={entry.outfitSuggestion}
+        loading={isLoading && !forecast}
+        maxItems={
+          isWide ? (isTall ? OUTFIT_ITEMS_TALL : hasRoomyRail ? OUTFIT_ITEMS_WIDE : OUTFIT_ITEMS_NARROW) : undefined
+        }
+      />
     </div>
   );
 }
