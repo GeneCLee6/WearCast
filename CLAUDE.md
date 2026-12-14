@@ -10,8 +10,12 @@ advice generated automatically from those conditions". Non-commercial, single us
 ## Language conventions
 
 **Everything that lands on GitHub is written in English** — commit messages, branch names, pull
-request titles and bodies, code comments, and these planning documents. The UI is English too; all
-user-facing copy lives in `src/presentation/strings.ts`.
+request titles and bodies, code comments, and these planning documents. The UI ships in
+English and Traditional Chinese: the first visit follows the browser language (any `zh*` gets
+Chinese, everything else English), the header switch flips it, and a saved choice wins over
+detection. All user-facing copy lives in `src/presentation/strings.ts`, one typed dictionary per
+language, read through `useStrings()` (`src/presentation/hooks/useLocale.ts`). Add every key to both
+dictionaries.
 
 ## Tech stack summary
 
