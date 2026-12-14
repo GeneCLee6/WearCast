@@ -58,6 +58,18 @@ describe('UI language', () => {
     act(() => reloaded.getState().setLocale('en'));
   });
 
+  it('takes ?lang= from the address and saves it as the choice', async () => {
+    vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['en-AU']);
+    window.history.pushState({}, '', '/?lang=zh-TW');
+    const useLocale = await freshLocaleStore();
+    expect(useLocale.getState().locale).toBe('zh-TW');
+    expect(window.localStorage.getItem(STORAGE_KEYS.locale)).toBe('zh-TW');
+
+    window.history.pushState({}, '', '/?lang=en');
+    expect((await freshLocaleStore()).getState().locale).toBe('en');
+    window.history.pushState({}, '', '/');
+  });
+
   it('ignores a corrupted stored value', async () => {
     window.localStorage.setItem(STORAGE_KEYS.locale, 'klingon');
     const useLocale = await freshLocaleStore();
