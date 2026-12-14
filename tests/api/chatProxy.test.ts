@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleChatProxy } from '../../api/_chatProxy';
 import { runTool } from '../../api/_chatTools';
 
@@ -123,6 +123,19 @@ describe('handleChatProxy - cost and abuse protection', () => {
 });
 
 describe('handleChatProxy - the tool loop', () => {
+  // These tests are about the loop, not the weather. A tool call here would otherwise hit the real
+  // forecast API, which made them slow and flaky in CI. A failing fetch still exercises the loop:
+  // the tool reports an error result and the model is called again.
+  beforeEach(() => {
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('network is disabled in this test');
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('returns the reply directly when no tool is needed', async () => {
     const { client, create } = fakeClient([textReply('Melbourne is cold today.')]);
     const result = await handleChatProxy(

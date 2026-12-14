@@ -1,7 +1,21 @@
 # WearCast
 
-A personal weather app: forecasts for your saved cities, plus outfit advice generated from the
-actual conditions.
+A personal weather app: forecasts for your saved cities, outfit advice generated from the actual
+conditions, and an AI assistant that answers weather questions using only data it has looked up.
+
+**Live demo: [wearcast-app.vercel.app](https://wearcast-app.vercel.app)**
+
+![WearCast on desktop: saved cities, a 24-hour temperature curve, the 7-day forecast, what to wear, and the AI assistant answering a question](docs/images/wearcast-desktop.jpg)
+
+**Highlights**
+
+- **Grounded AI assistant.** Claude answers through tool calls (`get_forecast`, `get_outfit_advice`)
+  against the same domain logic the UI renders, so it never states a temperature it has not fetched.
+- **Cost protection on a public endpoint.** Origin check, per-IP rate limit, a daily request budget
+  and a `max_tokens` cap; the API key never reaches the browser.
+- **Clean architecture.** Swappable weather providers (Open-Meteo, OpenWeatherMap, WeatherAPI.com)
+  behind one interface, with no change to the domain or presentation layers.
+- **One-screen desktop layout.** Nothing scrolls on desktop; the assistant is always in view.
 
 Full specifications live in the planning documents: [`PRD.md`](PRD.md) (product requirements),
 [`ARCHITECTURE.md`](ARCHITECTURE.md) (technical architecture), [`RULES.md`](RULES.md) (engineering
@@ -160,17 +174,14 @@ the assistant reports that it is unconfigured.
 
 ## Known limitations
 
-- **Not deployed yet.** The code has been verified end-to-end against the real OpenWeatherMap API
-  locally (the proxy returns live data, and the key is confirmed absent from the `dist/` bundle), but
-  it has never run on Vercel.
 - Forecast length depends on the provider. Open-Meteo, the default, comfortably covers 7 days and
   can go to 16. OpenWeatherMap's free tier aggregates to about 5-6, and WeatherAPI.com's to 3. No
   adapter fabricates data - a shorter forecast simply returns fewer entries.
 - OpenWeatherMap's free endpoints provide neither a UV index nor a current-conditions precipitation
   probability, so those fields are `undefined` and the UV outfit rules never fire while it is the
   active provider. Open-Meteo (the default) and WeatherAPI.com both supply UV.
-- No custom domain has been purchased, so a deployment would land on a `*.vercel.app` URL. The steps
-  for attaching your own domain are in `DEPLOY.md` section 3.
+- Hosted on a `*.vercel.app` URL for now. The steps for attaching a custom domain are in `DEPLOY.md`
+  section 3.
 - No automated end-to-end tests (not worth it at this project's scale - see `ARCHITECTURE.md`
   section 7). The list page, detail page, theme toggle, unit toggle, drag reordering and deep links
   have all been exercised manually in a browser with no app errors in the console.
