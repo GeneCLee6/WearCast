@@ -2,7 +2,7 @@ import type { HourlyForecast } from '../../domain/entities/WeatherForecast';
 import { formatHour } from '../../shared/dateFormat';
 import { formatTemperature } from '../../shared/temperature';
 import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
-import { strings } from '../strings';
+import { useLocale, useStrings } from '../hooks/useLocale';
 import { buildSmoothPath } from '../chartPath';
 
 interface HourlyChartProps {
@@ -48,6 +48,8 @@ interface Point {
 }
 
 export function HourlyChart({ hourly, utcOffsetSeconds, now }: HourlyChartProps) {
+  const strings = useStrings();
+  const locale = useLocale((s) => s.locale);
   const unit = useTemperatureUnit((s) => s.unit);
 
   if (hourly.length < 2) return null;
@@ -108,7 +110,7 @@ export function HourlyChart({ hourly, utcOffsetSeconds, now }: HourlyChartProps)
                   {formatTemperature(point.entry.temperatureC, unit)}
                 </text>
                 <text className="chart__time" x={point.x} y={LABEL_Y} textAnchor="middle">
-                  {formatHour(point.entry.time, now, utcOffsetSeconds)}
+                  {formatHour(point.entry.time, now, utcOffsetSeconds, locale)}
                 </text>
               </>
             )}

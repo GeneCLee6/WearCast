@@ -260,6 +260,16 @@
   font-size: var(--text-sm);
 }
 
+/* The language switch shows the language it switches to ("中文" / "EN"), so it is wider than the
+   square icon buttons beside it */
+.app__lang-toggle {
+  width: auto;
+  min-width: 38px;
+  padding: 0 10px;
+  font-weight: 700;
+  font-size: var(--text-sm);
+}
+
 .app__banner {
   margin: 12px 16px 0;
   padding: 11px 14px;

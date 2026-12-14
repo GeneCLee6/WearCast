@@ -5,7 +5,7 @@ import { useMediaQuery, WIDE_LAYOUT_QUERY } from '../hooks/useMediaQuery';
 import { trapTabKey } from '../focusTrap';
 import { Dialog } from './Dialog';
 import type { ChatMessage } from '../../domain/entities/ChatMessage';
-import { strings } from '../strings';
+import { useStrings } from '../hooks/useLocale';
 
 interface ChatPanelProps {
   /** The city on screen, so "here" and "this city" have a referent in the conversation */
@@ -53,6 +53,7 @@ function MessageBubble({ message, index, fit = 'shown' }: MessageBubbleProps) {
   );
 }
 export function ChatPanel({ activeCityId }: ChatPanelProps) {
+  const strings = useStrings();
   const messages = useChatStore((s) => s.messages);
   const status = useChatStore((s) => s.status);
   const error = useChatStore((s) => s.error);
@@ -239,7 +240,7 @@ export function ChatPanel({ activeCityId }: ChatPanelProps) {
 
         {error && (
           <p className="chat__error" role="alert">
-            {error}
+            {strings.translate.errorDetail(error, strings.chat.error)}
           </p>
         )}
       </div>

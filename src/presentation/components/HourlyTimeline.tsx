@@ -2,10 +2,9 @@ import type { HourlyForecast } from '../../domain/entities/WeatherForecast';
 import { formatHour } from '../../shared/dateFormat';
 import { formatTemperature } from '../../shared/temperature';
 import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
-import { CONDITION_LABEL } from '../weatherVisuals';
 import { buildSmoothPath } from '../chartPath';
 import { WeatherIcon } from './WeatherIcon';
-import { strings } from '../strings';
+import { useLocale, useStrings } from '../hooks/useLocale';
 
 interface HourlyTimelineProps {
   hourly: HourlyForecast[];
@@ -37,6 +36,8 @@ const RAIN_MAX = 34;
  * - The visual is aria-hidden; screen readers get the same hours as a real table.
  */
 export function HourlyTimeline({ hourly, now, utcOffsetSeconds }: HourlyTimelineProps) {
+  const strings = useStrings();
+  const locale = useLocale((s) => s.locale);
   const unit = useTemperatureUnit((s) => s.unit);
   const visible = hourly.slice(0, TIMELINE_ENTRIES);
   if (visible.length < 2) return null;
@@ -100,7 +101,7 @@ export function HourlyTimeline({ hourly, now, utcOffsetSeconds }: HourlyTimeline
               style={{ left: `${point.x}%` }}
             >
               <span className="timeline__time" data-numeric>
-                {formatHour(point.entry.time, now, utcOffsetSeconds)}
+                {formatHour(point.entry.time, now, utcOffsetSeconds, locale)}
               </span>
               <WeatherIcon condition={point.entry.condition} size={26} decorative />
               <span className="timeline__pop" data-numeric>
@@ -126,8 +127,8 @@ export function HourlyTimeline({ hourly, now, utcOffsetSeconds }: HourlyTimeline
         <tbody>
           {visible.map((entry) => (
             <tr key={entry.time}>
-              <th scope="row">{formatHour(entry.time, now, utcOffsetSeconds)}</th>
-              <td>{CONDITION_LABEL[entry.condition]}</td>
+              <th scope="row">{formatHour(entry.time, now, utcOffsetSeconds, locale)}</th>
+              <td>{strings.translate.conditionLabel[entry.condition]}</td>
               <td>{formatTemperature(entry.temperatureC, unit)}</td>
               <td>
                 {entry.precipitationProbability !== undefined

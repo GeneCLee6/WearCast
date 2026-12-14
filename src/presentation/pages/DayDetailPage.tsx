@@ -7,7 +7,7 @@ import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
 import { HourlyChart } from '../components/HourlyChart';
 import { HourlyStrip } from '../components/HourlyStrip';
 import { WeatherIcon } from '../components/WeatherIcon';
-import { strings } from '../strings';
+import { useLocale, useStrings } from '../hooks/useLocale';
 
 interface DayDetailPageProps {
   city: City;
@@ -30,6 +30,8 @@ interface DayDetailPageProps {
  * meaningful curve.
  */
 export function DayDetailPage({ city, forecast, date, onBack }: DayDetailPageProps) {
+  const strings = useStrings();
+  const locale = useLocale((s) => s.locale);
   const unit = useTemperatureUnit((s) => s.unit);
 
   const day = forecast.daily.find((entry) => entry.date === date);
@@ -49,12 +51,12 @@ export function DayDetailPage({ city, forecast, date, onBack }: DayDetailPagePro
 
       <header className="day-detail__header">
         <div>
-          <h2 className="day-detail__title">{formatWeekday(date)}</h2>
-          <p className="day-detail__date">{formatMonthDay(date)}</p>
+          <h2 className="day-detail__title">{formatWeekday(date, undefined, locale)}</h2>
+          <p className="day-detail__date">{formatMonthDay(date, locale)}</p>
         </div>
         {day && (
           <div className="day-detail__summary">
-            <WeatherIcon condition={day.condition} size={48} label={day.conditionText} />
+            <WeatherIcon condition={day.condition} size={48} label={strings.translate.conditionText(day.conditionText, day.condition)} />
             <div className="day-detail__range">
               <span className="temp">{formatTemperature(day.maxTemperatureC, unit)}</span>
               <span className="day-detail__low temp">{formatTemperature(day.minTemperatureC, unit)}</span>
@@ -63,7 +65,7 @@ export function DayDetailPage({ city, forecast, date, onBack }: DayDetailPagePro
         )}
       </header>
 
-      {day && <p className="day-detail__condition">{day.conditionText}</p>}
+      {day && <p className="day-detail__condition">{strings.translate.conditionText(day.conditionText, day.condition)}</p>}
 
       {hoursForDay.length >= 2 ? (
         <div className="card day-detail__chart">

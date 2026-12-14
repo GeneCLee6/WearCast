@@ -3,6 +3,7 @@ import {
   formatClockTime,
   formatHour,
   formatMonthDay,
+  formatRelativeMinutes,
   formatWeekday,
   isCacheValid,
   toIsoDate,
@@ -62,5 +63,15 @@ describe('dateFormat helpers', () => {
     expect(isCacheValid(1000, 999)).toBe(true);
     expect(isCacheValid(1000, 1000)).toBe(false);
     expect(isCacheValid(1000, 1001)).toBe(false);
+  });
+
+  it('formats in Traditional Chinese when asked', () => {
+    const today = new Date(2026, 8, 2);
+    expect(formatWeekday('2026-09-02', today, 'zh-TW')).toBe('今天');
+    expect(formatWeekday('2026-09-03', today, 'zh-TW')).toBe('週四');
+    expect(formatMonthDay('2026-09-03', 'zh-TW')).toBe('9/3');
+    expect(formatHour(1000, 1000, undefined, 'zh-TW')).toBe('現在');
+    expect(formatRelativeMinutes(0, 5 * 60000, 'zh-TW')).toBe('5 分鐘前更新');
+    expect(formatRelativeMinutes(0, 0, 'zh-TW')).toBe('剛剛更新');
   });
 });

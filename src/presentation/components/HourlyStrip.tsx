@@ -3,6 +3,7 @@ import { formatHour } from '../../shared/dateFormat';
 import { formatTemperature } from '../../shared/temperature';
 import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
 import { WeatherIcon } from './WeatherIcon';
+import { useLocale } from '../hooks/useLocale';
 
 interface HourlyStripProps {
   hourly: HourlyForecast[];
@@ -32,6 +33,7 @@ interface HourlyStripProps {
 const STRIP_ENTRIES = 24;
 
 export function HourlyStrip({ hourly, now, utcOffsetSeconds }: HourlyStripProps) {
+  const locale = useLocale((s) => s.locale);
   const unit = useTemperatureUnit((s) => s.unit);
 
   if (hourly.length === 0) return null;
@@ -42,7 +44,7 @@ export function HourlyStrip({ hourly, now, utcOffsetSeconds }: HourlyStripProps)
       {visible.map((hour, index) => (
         <li key={hour.time} className={`hourly__item${index === 0 ? ' hourly__item--now' : ''}`}>
           <span className="hourly__time" data-numeric>
-            {formatHour(hour.time, now, utcOffsetSeconds)}
+            {formatHour(hour.time, now, utcOffsetSeconds, locale)}
           </span>
           <WeatherIcon condition={hour.condition} size={32} decorative />
           <span className="hourly__temp temp">{formatTemperature(hour.temperatureC, unit)}</span>

@@ -15,7 +15,7 @@ import { formatRelativeMinutes } from '../../shared/dateFormat';
 import { conditionGradientClass } from '../weatherVisuals';
 import type { EffectiveTheme } from '../hooks/useTheme';
 import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
-import { strings } from '../strings';
+import { useLocale, useStrings } from '../hooks/useLocale';
 
 interface CityDetailPageProps {
   cityId: string;
@@ -40,6 +40,8 @@ export function CityDetailPage({
   onSelectDay,
   onBackToCity,
 }: CityDetailPageProps) {
+  const strings = useStrings();
+  const locale = useLocale((s) => s.locale);
   const city = useFavoriteCitiesStore((s) => s.cities.find((c) => c.id === cityId));
   const entry = useWeatherStore((s) => s.getEntry(cityId));
   const fetchWeather = useWeatherStore((s) => s.fetchWeather);
@@ -115,7 +117,7 @@ export function CityDetailPage({
 
           {entry.status === 'error' && !forecast && (
             <div className="detail__error">
-              <p>{entry.error ?? strings.detail.error}</p>
+              <p>{strings.translate.errorDetail(entry.error, strings.detail.error)}</p>
               <button type="button" className="btn btn--on-weather" onClick={() => fetchWeather(city)}>
                 <RotateCw size={15} aria-hidden="true" />
                 {strings.detail.retry}
@@ -130,7 +132,7 @@ export function CityDetailPage({
                 <span className="detail__temp temp">{formatTemperature(forecast.current.temperatureC, unit)}</span>
               </div>
 
-              <p className="detail__condition">{forecast.current.conditionText}</p>
+              <p className="detail__condition">{strings.translate.conditionText(forecast.current.conditionText, forecast.current.condition)}</p>
 
               {forecast.current.feelsLikeC !== undefined && (
                 <p className="detail__feels temp">
@@ -142,11 +144,11 @@ export function CityDetailPage({
                 <p className="detail__stale">
                   <AlertTriangle size={14} aria-hidden="true" />
                   {strings.detail.stale}
-                  {entry.error ? ` — ${entry.error}` : ''}
+                  {entry.error ? ` — ${strings.translate.errorDetail(entry.error, strings.detail.error)}` : ''}
                 </p>
               )}
 
-              <p className="detail__updated">{formatRelativeMinutes(forecast.fetchedAt)}</p>
+              <p className="detail__updated">{formatRelativeMinutes(forecast.fetchedAt, undefined, locale)}</p>
             </>
           )}
         </section>
@@ -200,6 +202,7 @@ const TALL_LAYOUT_QUERY = '(min-height: 900px)';
 const ROOMY_RAIL_QUERY = '(min-width: 1280px)';
 
 export function CityDetailAside({ cityId }: { cityId: string }) {
+  const strings = useStrings();
   const city = useFavoriteCitiesStore((s) => s.cities.find((c) => c.id === cityId));
   const entry = useWeatherStore((s) => s.getEntry(cityId));
   const isWide = useMediaQuery(WIDE_LAYOUT_QUERY);

@@ -50,4 +50,5 @@ export const STORAGE_KEYS = {
   weatherCachePrefix: 'wearcast:weatherCache:',
   themePreference: 'wearcast:themePreference',
   temperatureUnit: 'wearcast:temperatureUnit',
+  locale: 'wearcast:locale',
 } as const;

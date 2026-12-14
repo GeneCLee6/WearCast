@@ -14,7 +14,7 @@ import { useState } from 'react';
 import type { OutfitSuggestion, OutfitAdviceItem } from '../../domain/entities/OutfitSuggestion';
 import { Dialog } from './Dialog';
 import { OUTFIT_ICON, type OutfitLucideIcon } from '../weatherVisuals';
-import { strings } from '../strings';
+import { useStrings } from '../hooks/useLocale';
 
 interface OutfitSuggestionCardProps {
   suggestion: OutfitSuggestion | null;
@@ -47,6 +47,7 @@ const LUCIDE_BY_NAME: Record<OutfitLucideIcon, LucideIcon> = {
  * Visually separated from the weather data (DESIGN.md 3.3).
  */
 function OutfitList({ items }: { items: readonly OutfitAdviceItem[] }) {
+  const strings = useStrings();
   return (
     <ul className="outfit__list">
       {items.map((item) => {
@@ -56,7 +57,7 @@ function OutfitList({ items }: { items: readonly OutfitAdviceItem[] }) {
             <span className="outfit__icon">
               <Icon size={18} aria-hidden="true" />
             </span>
-            <span className="outfit__text">{item.text}</span>
+            <span className="outfit__text">{strings.translate.advice(item)}</span>
           </li>
         );
       })}
@@ -65,6 +66,7 @@ function OutfitList({ items }: { items: readonly OutfitAdviceItem[] }) {
 }
 
 export function OutfitSuggestionCard({ suggestion, loading, maxItems }: OutfitSuggestionCardProps) {
+  const strings = useStrings();
   const [showAll, setShowAll] = useState(false);
   const items = suggestion?.items ?? [];
   const limit = maxItems ?? items.length;
