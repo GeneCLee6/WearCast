@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { focusableWithin, trapTabKey } from '../focusTrap';
-import { strings } from '../strings';
+import { useStrings } from '../hooks/useLocale';
 
 interface DialogProps {
   title: string;
@@ -20,6 +20,7 @@ interface DialogProps {
  * returns to whatever opened it.
  */
 export function Dialog({ title, onClose, children }: DialogProps) {
+  const strings = useStrings();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
 

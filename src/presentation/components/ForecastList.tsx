@@ -4,7 +4,7 @@ import { formatMonthDay, formatWeekday } from '../../shared/dateFormat';
 import { formatTemperature } from '../../shared/temperature';
 import { WeatherIcon } from './WeatherIcon';
 import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
-import { strings } from '../strings';
+import { useLocale, useStrings } from '../hooks/useLocale';
 import { temperatureScaleVar } from '../weatherVisuals';
 
 interface ForecastListProps {
@@ -28,6 +28,8 @@ interface ForecastListProps {
  * comparable with each other.
  */
 export function ForecastList({ daily, onSelectDay }: ForecastListProps) {
+  const strings = useStrings();
+  const locale = useLocale((s) => s.locale);
   const unit = useTemperatureUnit((s) => s.unit);
 
   if (daily.length === 0) {
@@ -57,17 +59,17 @@ export function ForecastList({ daily, onSelectDay }: ForecastListProps) {
                 type="button"
                 className="forecast__open"
                 onClick={() => onSelectDay(day.date)}
-                aria-label={strings.day.openLabel(`${formatWeekday(day.date)} ${formatMonthDay(day.date)}`)}
+                aria-label={strings.day.openLabel(`${formatWeekday(day.date, undefined, locale)} ${formatMonthDay(day.date, locale)}`)}
               />
             )}
             <div className="forecast__day">
-              <span className="forecast__weekday">{formatWeekday(day.date)}</span>
+              <span className="forecast__weekday">{formatWeekday(day.date, undefined, locale)}</span>
               <span className="forecast__date" data-numeric>
-                {formatMonthDay(day.date)}
+                {formatMonthDay(day.date, locale)}
               </span>
             </div>
 
-            <WeatherIcon condition={day.condition} size={34} label={day.conditionText} />
+            <WeatherIcon condition={day.condition} size={34} label={strings.translate.conditionText(day.conditionText, day.condition)} />
 
             <div className="forecast__pop" data-numeric>
               {day.precipitationProbability !== undefined && day.precipitationProbability > 0 ? (

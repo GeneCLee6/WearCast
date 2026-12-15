@@ -27,6 +27,11 @@ export interface OutfitAdviceItem {
    * OutfitSuggestion in ARCHITECTURE.md.
    */
   reasonCode: string;
+  /**
+   * The number quoted in `text`, when there is one (the rain chance, the day-night swing), so a
+   * translation in Presentation can quote it too without parsing the English copy.
+   */
+  value?: number;
 }
 
 export interface OutfitSuggestion {

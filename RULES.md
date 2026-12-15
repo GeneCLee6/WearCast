@@ -97,9 +97,10 @@ This is a **small personal project**. Things it deliberately does not do:
   purely to keep API keys off the client.
 - No heavyweight DI container (InversifyJS and friends). Constructor parameters and factory functions
   achieve DIP perfectly well at this size.
-- No i18n framework. The UI is English, and all copy lives in one module
-  (`src/presentation/strings.ts`) so a second language could be added later without touching every
-  component. Building the locale machinery before a second language exists would be speculative.
+- No i18n framework. The UI has two languages (English and Traditional Chinese), and all copy lives
+  in one module (`src/presentation/strings.ts`) as two dictionaries of the same TypeScript type, so a
+  missing key is a compile error. A tiny Zustand store picks the language; i18next would add a
+  dependency and configuration without buying anything at this size.
 - No 100% coverage target. Tests focus on the Domain rules (see section 6).
 - No heavyweight state framework beyond Zustand (no Redux + Redux-Saga). Zustand is sufficient here.
 - Good abstractions are "just enough": interfaces are split to serve real, known extension points

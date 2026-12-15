@@ -6,7 +6,7 @@ import { formatTemperature } from '../../shared/temperature';
 import { conditionGradientClass } from '../weatherVisuals';
 import { WeatherIcon } from './WeatherIcon';
 import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
-import { strings } from '../strings';
+import { useStrings } from '../hooks/useLocale';
 
 interface CityCardProps {
   city: City;
@@ -34,6 +34,7 @@ export function CityCard({
   canRemove,
   selected = false,
 }: CityCardProps) {
+  const strings = useStrings();
   const unit = useTemperatureUnit((s) => s.unit);
   const gradientClass =
     effectiveTheme === 'dark'
@@ -75,7 +76,7 @@ export function CityCard({
         )}
 
         {entry.forecast && !isLoading && (
-          <span className="city-card__condition">{entry.forecast.current.conditionText}</span>
+          <span className="city-card__condition">{strings.translate.conditionText(entry.forecast.current.conditionText, entry.forecast.current.condition)}</span>
         )}
 
         {entry.status === 'stale' && <span className="city-card__status">{strings.detail.stale}</span>}

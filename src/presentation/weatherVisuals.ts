@@ -42,20 +42,7 @@ export const CONDITION_ICON: Record<WeatherCondition, string> = {
   unknown: notAvailableIcon,
 };
 
-/** Readable descriptions used as the icons' alternative text (accessibility) */
-export const CONDITION_LABEL: Record<WeatherCondition, string> = {
-  'clear-day': 'Clear',
-  'clear-night': 'Clear night',
-  'partly-cloudy': 'Partly cloudy',
-  cloudy: 'Cloudy',
-  'light-rain': 'Light rain',
-  'heavy-rain': 'Heavy rain',
-  thunderstorm: 'Thunderstorm',
-  snow: 'Snow',
-  fog: 'Fog',
-  windy: 'Windy',
-  unknown: 'Unknown conditions',
-};
+/* The icons' readable alternative text lives in strings.ts (translate.conditionLabel), per language. */
 
 /**
  * Outfit advice icons, named after lucide-react components (the outline style DESIGN.md 4 calls

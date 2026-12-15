@@ -4,7 +4,7 @@ import type { CurrentWeather } from '../../domain/entities/WeatherForecast';
 import { formatClockTime } from '../../shared/dateFormat';
 import { formatTemperature } from '../../shared/temperature';
 import { useTemperatureUnit } from '../hooks/useTemperatureUnit';
-import { describeUvIndex, strings } from '../strings';
+import { useStrings } from '../hooks/useLocale';
 
 interface ConditionStatsProps {
   current: CurrentWeather;
@@ -32,6 +32,7 @@ interface StatTile {
  * missing. So the UV tile is absent on the OpenWeatherMap free tier and present on WeatherAPI.com.
  */
 export function ConditionStats({ current, utcOffsetSeconds }: ConditionStatsProps) {
+  const strings = useStrings();
   const unit = useTemperatureUnit((s) => s.unit);
   const tiles: StatTile[] = [];
 
@@ -68,7 +69,7 @@ export function ConditionStats({ current, utcOffsetSeconds }: ConditionStatsProp
       icon: <Umbrella size={18} aria-hidden="true" />,
       label: strings.today.uvIndex,
       value: String(Math.round(current.uvIndex)),
-      note: describeUvIndex(current.uvIndex),
+      note: strings.today.uvBand(current.uvIndex),
     });
   }
 

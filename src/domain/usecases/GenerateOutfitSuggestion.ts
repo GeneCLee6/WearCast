@@ -12,9 +12,9 @@ import type { WeatherForecast } from '../entities/WeatherForecast.ts';
  * returning either advice or null. Adding a rule means adding one entry to the array, never editing
  * an existing rule's predicate (OCP, see RULES.md 1.2).
  *
- * Copy is written in English directly, matching the UI (see src/presentation/strings.ts).
- * Every item carries a stable `reasonCode`, so a future translation layer can map reason codes to
- * localised strings in Presentation without touching a single predicate here.
+ * Copy is written in English directly, matching the default UI language. Every item carries a stable
+ * `reasonCode` (plus a `value` where the copy quotes a number), and Presentation maps those to the
+ * other UI languages in src/presentation/strings.ts without touching a single predicate here.
  */
 
 // ---- Thresholds, centralised here rather than hardcoded inside each rule (DRY, RULES.md 2) ----
@@ -110,6 +110,7 @@ const umbrellaRule: OutfitRule = (ctx) => {
     icon: 'umbrella',
     text: `${ctx.precipitationProbability}% chance of rain — take an umbrella`,
     reasonCode: 'high-rain-probability',
+    value: ctx.precipitationProbability,
   };
 };
 
@@ -253,6 +254,7 @@ const extremeDayNightDiffRule: OutfitRule = (ctx) => {
     icon: 'scarf',
     text: `${Math.round(ctx.maxTemperatureC - ctx.minTemperatureC)}°C swing today — pack a scarf or knit if you are out late`,
     reasonCode: 'extreme-day-night-diff',
+    value: Math.round(ctx.maxTemperatureC - ctx.minTemperatureC),
   };
 };
 

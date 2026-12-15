@@ -8,7 +8,7 @@ import { useTheme } from './presentation/hooks/useTheme';
 import { useTemperatureUnit } from './presentation/hooks/useTemperatureUnit';
 import { useApiStatusStore } from './application/stores/useApiStatusStore';
 import { ChatPanel } from './presentation/components/ChatPanel';
-import { strings } from './presentation/strings';
+import { useLocale, useStrings } from './presentation/hooks/useLocale';
 
 /**
  * App: the full-page app shell and the routing.
@@ -32,6 +32,8 @@ import { strings } from './presentation/strings';
  * With the SPA rewrite in vercel.json, entering /city/<id> directly loads correctly too.
  */
 export default function App() {
+  const strings = useStrings();
+  const toggleLocale = useLocale((s) => s.toggleLocale);
   const { effectiveTheme, preference, setThemePreference } = useTheme();
   const unit = useTemperatureUnit((s) => s.unit);
   const toggleUnit = useTemperatureUnit((s) => s.toggleUnit);
@@ -71,6 +73,15 @@ export default function App() {
         </div>
 
         <div className="app__actions">
+          <button
+            type="button"
+            className="btn btn--icon app__lang-toggle"
+            onClick={toggleLocale}
+            aria-label={strings.app.languageToggleLabel}
+            title={strings.app.languageToggleLabel}
+          >
+            {strings.app.languageToggle}
+          </button>
           <button
             type="button"
             className="btn btn--icon app__unit-toggle"

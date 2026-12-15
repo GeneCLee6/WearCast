@@ -3,23 +3,31 @@
  * Forecast dates and cache timestamp checks all go through these helpers; no caller may reach for
  * new Date() and assemble a string by hand.
  *
- * The UI is English (see src/presentation/strings.ts), so these outputs are too. Adding a language
- * later means swapping these tables for a locale-aware lookup; no caller needs to change.
+ * Every human-readable output takes an optional `locale` (English by default, matching the UI's
+ * default language - see src/presentation/strings.ts). The tables are written out by hand rather
+ * than read from Intl so the output is identical in every browser and in tests.
  */
+import type { Locale } from './locale.ts';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS: Record<Locale, readonly string[]> = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  'zh-TW': ['週日', '週一', '週二', '週三', '週四', '週五', '週六'],
+};
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const TODAY: Record<Locale, string> = { en: 'Today', 'zh-TW': '今天' };
+const NOW: Record<Locale, string> = { en: 'Now', 'zh-TW': '現在' };
 
 /** Turn an ISO date such as "2026-09-02" into a short weekday, or "Today" for today */
-export function formatWeekday(isoDate: string, today: Date = new Date()): string {
+export function formatWeekday(isoDate: string, today: Date = new Date(), locale: Locale = 'en'): string {
   const date = new Date(`${isoDate}T00:00:00`);
-  if (isoDate === toIsoDate(today)) return 'Today';
-  return WEEKDAYS[date.getDay()];
+  if (isoDate === toIsoDate(today)) return TODAY[locale];
+  return WEEKDAYS[locale][date.getDay()];
 }
 
-/** Turn an ISO date into a short form like "2 Sep" */
-export function formatMonthDay(isoDate: string): string {
+/** Turn an ISO date into a short form like "2 Sep" (or "9/2" in Chinese) */
+export function formatMonthDay(isoDate: string, locale: Locale = 'en'): string {
   const [, month, day] = isoDate.split('-');
+  if (locale === 'zh-TW') return `${Number(month)}/${Number(day)}`;
   return `${Number(day)} ${MONTHS[Number(month) - 1]}`;
 }
 
@@ -53,9 +61,14 @@ function clockParts(timestampMs: number, utcOffsetSeconds?: number): { hours: nu
 }
 
 /** The label for an hourly entry, e.g. "15:00", or "Now" for the current slot */
-export function formatHour(timestampMs: number, now: number = Date.now(), utcOffsetSeconds?: number): string {
+export function formatHour(
+  timestampMs: number,
+  now: number = Date.now(),
+  utcOffsetSeconds?: number,
+  locale: Locale = 'en',
+): string {
   const isCurrentHour = Math.abs(timestampMs - now) < 30 * 60 * 1000;
-  if (isCurrentHour) return 'Now';
+  if (isCurrentHour) return NOW[locale];
   const { hours } = clockParts(timestampMs, utcOffsetSeconds);
   return `${String(hours).padStart(2, '0')}:00`;
 }
@@ -67,8 +80,13 @@ export function formatClockTime(timestampMs: number, utcOffsetSeconds?: number):
 }
 
 /** How long ago something happened, for notices like "Updated 3 min ago" */
-export function formatRelativeMinutes(timestampMs: number, now: number = Date.now()): string {
+export function formatRelativeMinutes(timestampMs: number, now: number = Date.now(), locale: Locale = 'en'): string {
   const diffMinutes = Math.max(0, Math.round((now - timestampMs) / 60000));
+  if (locale === 'zh-TW') {
+    if (diffMinutes < 1) return '剛剛更新';
+    if (diffMinutes < 60) return `${diffMinutes} 分鐘前更新`;
+    return `${Math.round(diffMinutes / 60)} 小時前更新`;
+  }
   if (diffMinutes < 1) return 'Updated just now';
   if (diffMinutes === 1) return 'Updated 1 min ago';
   if (diffMinutes < 60) return `Updated ${diffMinutes} min ago`;

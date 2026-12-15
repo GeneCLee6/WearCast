@@ -5,7 +5,7 @@ import { CityCard } from '../components/CityCard';
 import { AddCityForm } from '../components/AddCityForm';
 import { useDragReorder } from '../hooks/useDragReorder';
 import type { EffectiveTheme } from '../hooks/useTheme';
-import { strings } from '../strings';
+import { useStrings } from '../hooks/useLocale';
 import { isAtCityLimit } from '../../domain/usecases/ManageFavoriteCities';
 import { MAX_SAVED_CITIES } from '../../shared/constants';
 
@@ -27,6 +27,7 @@ const EMPTY_ENTRY = { status: 'idle' as const, forecast: null, outfitSuggestion:
  * table in CLAUDE.md).
  */
 export function CityListPage({ effectiveTheme, onSelectCity, selectedCityId = null }: CityListPageProps) {
+  const strings = useStrings();
   const cities = useFavoriteCitiesStore((s) => s.cities);
   const removeCity = useFavoriteCitiesStore((s) => s.removeCity);
   const reorderCities = useFavoriteCitiesStore((s) => s.reorderCities);

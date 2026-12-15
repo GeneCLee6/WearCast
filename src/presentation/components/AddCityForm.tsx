@@ -5,7 +5,7 @@ import { reverseGeocode, searchCities } from '../../data/adapters/OpenWeatherMap
 import { createBrowserGeolocationProvider } from '../../data/adapters/BrowserGeolocationProvider';
 import { useFavoriteCitiesStore } from '../../application/stores/useFavoriteCitiesStore';
 import { isAtCityLimit } from '../../domain/usecases/ManageFavoriteCities';
-import { strings } from '../strings';
+import { useStrings } from '../hooks/useLocale';
 
 /**
  * AddCityForm: the entry point for adding a city (PRD.md 3.1, DESIGN.md 3.1).
@@ -29,6 +29,7 @@ const geolocationProvider = createBrowserGeolocationProvider();
 const SEARCH_DEBOUNCE_MS = 350;
 
 export function AddCityForm() {
+  const strings = useStrings();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<City[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'locating' | 'error' | 'empty'>('idle');
@@ -64,9 +65,9 @@ export function AddCityForm() {
     } catch (err) {
       if (requestId.current !== id) return;
       setStatus('error');
-      setErrorMessage(err instanceof Error ? err.message : strings.addCity.unknownSearchError);
+      setErrorMessage(strings.translate.errorDetail(err instanceof Error ? err.message : null, strings.addCity.unknownSearchError));
     }
-  }, []);
+  }, [strings]);
 
   // Debounce: only search once the query has settled.
   // Clearing the field is handled in handleQueryChange rather than here, because a synchronous
@@ -125,7 +126,7 @@ export function AddCityForm() {
       setInfoMessage(strings.addCity.addedFromLocation(city.nameEn));
     } catch (err) {
       setStatus('error');
-      setErrorMessage(err instanceof Error ? err.message : strings.addCity.unknownLocationError);
+      setErrorMessage(strings.translate.errorDetail(err instanceof Error ? err.message : null, strings.addCity.unknownLocationError));
     }
   }
 

@@ -1,5 +1,6 @@
 import type { WeatherCondition } from '../../domain/entities/WeatherForecast';
-import { CONDITION_ICON, CONDITION_LABEL } from '../weatherVisuals';
+import { CONDITION_ICON } from '../weatherVisuals';
+import { useStrings } from '../hooks/useLocale';
 
 interface WeatherIconProps {
   condition: WeatherCondition;
@@ -19,13 +20,14 @@ interface WeatherIconProps {
  * component are unaffected.
  */
 export function WeatherIcon({ condition, size = 40, label, decorative = false }: WeatherIconProps) {
+  const strings = useStrings();
   return (
     <img
       className="weather-icon"
       src={CONDITION_ICON[condition]}
       width={size}
       height={size}
-      alt={decorative ? '' : (label ?? CONDITION_LABEL[condition])}
+      alt={decorative ? '' : (label ?? strings.translate.conditionLabel[condition])}
       aria-hidden={decorative || undefined}
       draggable={false}
       loading="lazy"
