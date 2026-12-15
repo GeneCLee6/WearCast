@@ -48,7 +48,7 @@ const en = {
     reorderHint: (city: string) => `Press and hold to reorder ${city}, or hold Alt and press the up and down arrow keys`,
     viewCityLabel: (city: string) => `View the full forecast for ${city}`,
     removeCityLabel: (city: string) => `Remove ${city}`,
-    footerNote: 'Forecasts are cached for 20 minutes to stay within the free API tier.',
+    footerNote: 'Forecasts refresh every 20 minutes.',
     savedCount: (count: number, max: number) => `${count}/${max} saved`,
     limitReached: (max: number) => `You can save up to ${max} cities. Remove one to add another.`,
     overLimit: (count: number, max: number) =>
@@ -296,7 +296,7 @@ const zhTW: Strings = {
     reorderHint: (city) => `長按可調整 ${city} 的順序，或按住 Alt 再按上下方向鍵`,
     viewCityLabel: (city) => `查看 ${city} 的完整預報`,
     removeCityLabel: (city) => `移除 ${city}`,
-    footerNote: '預報會快取 20 分鐘，以免超出免費 API 額度。',
+    footerNote: '預報每 20 分鐘更新一次。',
     savedCount: (count, max) => `已存 ${count}/${max}`,
     limitReached: (max) => `最多可存 ${max} 個城市，請先移除一個再新增。`,
     overLimit: (count, max) =>
